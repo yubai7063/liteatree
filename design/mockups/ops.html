@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>运营后台 · 点亮一棵树</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/tokens.css">
+<style>
+body{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh;background:var(--night-1)}
+[hidden]{display:none!important}
+
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;padding:20px 12px;background:var(--night-0);border-right:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:10px;padding:0 8px 20px;font:700 16px/1.2 var(--serif);color:#fbe8c6;letter-spacing:.05em}
+.mark .ring{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1px solid #ead3a655;color:var(--gold)}
+.mark small{display:block;font:500 11px var(--sans);color:var(--mist);letter-spacing:.12em;margin-top:3px}
+.side nav{display:grid;gap:2px}
+.side nav button{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--frost);text-align:left;transition:background .18s,color .18s}
+.side nav button:hover{background:var(--night-2);color:var(--snow)}
+.side nav button[aria-current=page]{background:var(--night-3);color:var(--gold-hi)}
+.side nav button .badge{margin-left:auto;height:20px;padding:0 7px;font-size:11px}
+.side nav button .badge::before{display:none}
+.who{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 8px 0;border-top:1px solid var(--line);font-size:13px;color:var(--frost)}
+.who .ico{color:var(--aurora)}
+.who button{margin-left:auto}
+
+.main{min-width:0}
+.head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:16px;height:64px;padding:0 28px;background:#071420e6;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.head h1{margin:0;font-size:18px;font-weight:600}
+.search{margin-left:auto;position:relative;width:min(380px,40vw)}
+.search .ico{position:absolute;left:12px;top:12px;color:var(--mist)}
+.search .input{padding-left:38px;height:42px}
+.content{padding:28px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px;max-width:1320px}
+
+.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--night-2)}
+.panel>header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.panel>header h2{margin:0;font-size:15px;font-weight:600}
+.panel>header .hint{margin-left:auto}
+.pad{padding:20px}
+
+/* 概览状态条 */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius);background:var(--night-2);overflow:hidden}
+.strip div{padding:18px 20px;border-left:1px solid var(--line)}
+.strip div:first-child{border-left:0}
+.strip dt{font-size:13px;color:var(--mist);display:flex;align-items:center;gap:8px}
+.strip dd{margin:6px 0 0;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums}
+.strip dd small{font-size:13px;font-weight:400;color:var(--mist);margin-left:6px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+.kv{display:grid;gap:14px}
+.kv .row{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.kv .row span:first-child{color:var(--mist)}
+
+/* 表格 */
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{position:sticky;top:0;text-align:left;font-weight:500;font-size:12px;color:var(--mist);padding:10px 16px;background:var(--night-2);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px 16px;border-bottom:1px solid #bdd9de14;white-space:nowrap;font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#bdd9de0a}
+td.mono,.mono{font-family:var(--mono);font-size:13px}
+td .muted{color:var(--mist)}
+td.act{text-align:right}
+td.act .btn{margin-left:4px}
+.sub{color:var(--violet)}
+
+/* token 生成 */
+.gen{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:14px;align-items:end}
+.filters{display:flex;gap:8px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--line)}
+.chip{height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line-strong);background:transparent;color:var(--frost);font-size:13px}
+.chip[aria-pressed=true]{background:var(--night-4);color:var(--gold-hi);border-color:#eec99966}
+.callout{display:flex;gap:12px;padding:14px 16px;border-radius:10px;background:var(--ember-dim);color:#f6d6a6;font-size:13px;line-height:1.6}
+.callout .ico{color:var(--ember);margin-top:2px}
+
+/* 系统 */
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;padding:18px 20px;border-top:1px solid var(--line)}
+.set:first-of-type{border-top:0}
+.set .t{display:grid;gap:3px}
+.set code{font:12.5px var(--mono);background:var(--night-0);padding:2px 8px;border-radius:6px;color:#c8efe2}
+
+@media (max-width:900px){
+  body{grid-template-columns:minmax(0,1fr);align-content:start}
+  .side{position:sticky;top:0;z-index:3;height:auto;flex-direction:row;align-items:center;padding:8px 10px;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .mark{padding:0 8px 0 0}
+  .mark span,.who{display:none}
+  .side nav{display:flex}
+  .side nav button{flex:none;height:36px;padding:0 10px;font-size:13px}
+  .head{position:static;height:auto;flex-wrap:wrap;padding:14px 16px;gap:10px}
+  .search{width:100%;margin:0}
+  .content{padding:16px;gap:16px}
+  .strip{grid-template-columns:1fr 1fr}
+  .strip div:nth-child(3){border-left:0}
+  .strip div:nth-child(n+3){border-top:1px solid var(--line)}
+  .cols{grid-template-columns:minmax(0,1fr)}
+  .gen{grid-template-columns:1fr}
+  .set{grid-template-columns:1fr}
+  .set>.badge{justify-self:start}
+  .stack thead{display:none}
+  .stack,.stack tbody,.stack tr{display:block}
+  .stack tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:14px 16px;border-bottom:1px solid #bdd9de14}
+  .stack td{padding:0;border:0;font-size:13px}
+  .stack td:first-child{flex-basis:100%;font-size:14px}
+  .stack td.act{flex-basis:100%;text-align:left}
+  .stack td.act .btn{margin:6px 6px 0 0}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="i-tree-pine" viewBox="0 0 24 24"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7H17Z"/><path d="M12 22v-3"/></symbol>
+<symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+<symbol id="i-mountain-snow" viewBox="0 0 24 24"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/><path d="M4.14 15.08c2.62-1.57 5.24-1.43 7.86.42 2.74 1.94 5.49 2 8.23.19"/></symbol>
+<symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-type" viewBox="0 0 24 24"><path d="M12 4v16"/><path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M9 20h6"/></symbol>
+<symbol id="i-images" viewBox="0 0 24 24"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/><circle cx="13" cy="7" r="1" fill="currentColor"/><rect x="8" y="2" width="14" height="14" rx="2"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+<symbol id="i-settings-2" viewBox="0 0 24 24"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+<symbol id="i-share-2" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></symbol>
+<symbol id="i-qr-code" viewBox="0 0 24 24"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-chart-column" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+<symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+<symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/></symbol>
+<symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+<symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+<symbol id="i-grip-vertical" viewBox="0 0 24 24"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></symbol>
+<symbol id="i-trash-2" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+<symbol id="i-circle-question-mark" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></symbol>
+<symbol id="i-log-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+<symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+<symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+<symbol id="i-snowflake" viewBox="0 0 24 24"><path d="m10 20-1.25-2.5L6 18"/><path d="M10 4 8.75 6.5 6 6"/><path d="m14 20 1.25-2.5L18 18"/><path d="m14 4 1.25 2.5L18 6"/><path d="m17 21-3-6h-4"/><path d="m17 3-3 6 1.5 3"/><path d="M2 12h6.5L10 9"/><path d="m20 10-1.5 2 1.5 2"/><path d="M22 12h-6.5L14 15"/><path d="m4 10 1.5 2L4 14"/><path d="m7 21 3-6-1.5-3"/><path d="m7 3 3 6h4"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/></symbol>
+<symbol id="i-cloud-snow" viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></symbol>
+<symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715"/><path d="M16 12a4 4 0 0 0-4-4"/><path d="m19 5-1.256 1.256"/><path d="M20 12h2"/></symbol>
+<symbol id="i-layout-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-file-down" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
+<symbol id="i-ban" viewBox="0 0 24 24"><path d="M4.929 4.929 19.07 19.071"/><circle cx="12" cy="12" r="10"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+<symbol id="i-hard-drive" viewBox="0 0 24 24"><line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/></symbol>
+<symbol id="i-calendar-clock" viewBox="0 0 24 24"><path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/></symbol>
+<symbol id="i-list-filter" viewBox="0 0 24 24"><path d="M2 5h20"/><path d="M6 12h12"/><path d="M9 19h6"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+
+<aside class="side">
+  <div class="mark"><div class="ring"><svg class="ico s"><use href="#i-tree-pine"/></svg></div><span>点亮一棵树<small>运营后台</small></span></div>
+  <nav aria-label="运营后台">
+    <button data-v="overview" aria-current="page"><svg class="ico"><use href="#i-layout-dashboard"/></svg>概览</button>
+    <button data-v="tokens"><svg class="ico"><use href="#i-ticket"/></svg>Token</button>
+    <button data-v="sites"><svg class="ico"><use href="#i-globe"/></svg>站点<span class="badge warn">2</span></button>
+    <button data-v="system"><svg class="ico"><use href="#i-settings-2"/></svg>系统</button>
+  </nav>
+  <div class="who"><svg class="ico s"><use href="#i-shield-check"/></svg>ops · 已通过 TOTP<button class="btn sm quiet icon" aria-label="退出"><svg class="ico s"><use href="#i-log-out"/></svg></button></div>
+</aside>
+
+<div class="main">
+  <header class="head">
+    <h1 id="title">概览</h1>
+    <label class="search"><svg class="ico s"><use href="#i-search"/></svg><input class="input" placeholder="搜索订单号、子域名或 token 后 4 位"></label>
+  </header>
+
+  <!-- 概览 -->
+  <div class="content" data-view="overview">
+    <dl class="strip" style="margin:0">
+      <div><dt>已生成 token</dt><dd>500</dd></div>
+      <div><dt><span class="dot" style="background:var(--aurora)"></span>已激活</dt><dd>181<small>36%</small></dd></div>
+      <div><dt><span class="dot" style="background:var(--mist)"></span>未使用</dt><dd>312</dd></div>
+      <div><dt><span class="dot" style="background:var(--berry)"></span>已吊销 / 封禁</dt><dd>7</dd></div>
+    </dl>
+    <div class="cols">
+      <section class="panel">
+        <header><h2>最近动态</h2><span class="hint">今天新激活 12 个</span></header>
+        <div class="table-wrap"><table>
+          <thead><tr><th>时间</th><th>事件</th><th>子域名</th><th>订单号</th></tr></thead>
+          <tbody>
+            <tr><td class="muted">21:42</td><td><span class="badge live">激活</span></td><td class="mono">xiaoyu</td><td class="mono">3920 1184 5521</td></tr>
+            <tr><td class="muted">21:17</td><td><span class="badge info">发布</span></td><td class="mono">alice</td><td class="mono">3919 8870 2316</td></tr>
+            <tr><td class="muted">20:58</td><td><span class="badge warn">敏感词拦截</span></td><td class="mono">—</td><td class="mono">3921 0042 7765</td></tr>
+            <tr><td class="muted">20:31</td><td><span class="badge idle">重置 token</span></td><td class="mono">moonlight</td><td class="mono">3918 6631 0098</td></tr>
+            <tr><td class="muted">19:05</td><td><span class="badge live">激活</span></td><td class="mono">our-first-xmas</td><td class="mono">3920 7712 4410</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+      <section class="panel">
+        <header><h2>服务器</h2></header>
+        <div class="pad kv">
+          <div class="row"><span>磁盘</span><span class="num">38.2 GB / 100 GB</span></div>
+          <div class="meter"><i style="width:38%;background:var(--gold)"></i></div>
+          <div class="row"><span>媒体文件</span><span class="num">31.6 GB</span></div>
+          <div class="row"><span>最近备份</span><span>今天 03:00 · 保留 3 份</span></div>
+          <div class="row"><span>新激活</span><span class="badge live">开放中</span></div>
+          <div class="row"><span>停服日期</span><span class="num">2027-02-28 · 还有 82 天</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Token -->
+  <div class="content" data-view="tokens" hidden>
+    <section class="panel">
+      <header><h2>批量生成</h2></header>
+      <div class="pad" style="display:grid;gap:16px">
+        <div class="gen">
+          <div class="field"><label for="n">数量</label><input id="n" class="input num" value="200"></div>
+          <div class="field"><label for="b">批次备注</label><input id="b" class="input" value="闲鱼 · 12 月第 2 批"></div>
+          <button class="btn primary" style="height:42px"><svg class="ico s"><use href="#i-download"/></svg>生成并下载 CSV</button>
+        </div>
+        <div class="callout"><svg class="ico s"><use href="#i-triangle-alert"/></svg><span>token 明文只会在这次下载的 CSV 里出现一次，服务器只保存哈希值。请把 CSV 保存好，再导入发卡平台。</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <header><h2>全部 token</h2><span class="hint num">共 500 个</span></header>
+      <div class="filters" role="group" aria-label="按状态筛选">
+        <button class="chip" aria-pressed="true">全部</button><button class="chip" aria-pressed="false">未使用 312</button><button class="chip" aria-pressed="false">已激活 181</button><button class="chip" aria-pressed="false">已吊销 7</button>
+      </div>
+      <div class="table-wrap"><table class="stack">
+        <thead><tr><th>token</th><th>批次</th><th>状态</th><th>订单号</th><th>子域名</th><th>激活时间</th><th>重置</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="mono">XMAS-····-····-····-RT4N</td><td>闲鱼 · 12 月第 1 批</td><td><span class="badge live">已激活</span></td><td class="mono">3920 1184 5521</td><td class="mono sub">xiaoyu</td><td class="muted">12-08 21:42</td><td>0</td><td class="act"><button class="btn sm">补发</button><button class="btn sm quiet">吊销</button></td></tr>
+          <tr><td class="mono">XMAS-····-····-····-9KDW</td><td>闲鱼 · 12 月第 1 批</td><td><span class="badge live">已激活</span></td><td class="mono">3918 6631 0098</td><td class="mono sub">moonlight</td><td class="muted">12-07 13:20</td><td>2</td><td class="act"><button class="btn sm">补发</button><button class="btn sm quiet">吊销</button></td></tr>
+          <tr><td class="mono">XMAS-····-····-····-H3MP</td><td>闲鱼 · 12 月第 1 批</td><td><span class="badge idle">未使用</span></td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td><td>—</td><td class="act"><button class="btn sm quiet">吊销</button></td></tr>
+          <tr><td class="mono">XMAS-····-····-····-Q7ZA</td><td>发卡网 · 试售</td><td><span class="badge bad">已吊销</span></td><td class="mono">3911 2207 1145</td><td class="muted">—</td><td class="muted">12-05 09:12</td><td>1</td><td class="act"><span class="muted">被重置替换</span></td></tr>
+          <tr><td class="mono">XMAS-····-····-····-2XVC</td><td>闲鱼 · 12 月第 1 批</td><td><span class="badge live">已激活</span></td><td class="mono">3919 8870 2316</td><td class="mono sub">alice</td><td class="muted">12-06 22:03</td><td>0</td><td class="act"><button class="btn sm">补发</button><button class="btn sm quiet">吊销</button></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <!-- 站点 -->
+  <div class="content" data-view="sites" hidden>
+    <section class="panel">
+      <header><h2>站点</h2><span class="hint">2 个站点被举报或命中敏感词，待处理</span></header>
+      <div class="table-wrap"><table class="stack">
+        <thead><tr><th>子域名</th><th>状态</th><th>访问</th><th>照片</th><th>用量</th><th>最后发布</th><th>订单号</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="mono sub">night-letter</td><td><span class="badge warn">待处理 · 敏感词</span></td><td><svg class="ico s" aria-label="有访问密码"><use href="#i-lock"/></svg></td><td>12</td><td>96 MB</td><td class="muted">12-08 18:40</td><td class="mono">3921 0042 7765</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm danger"><svg class="ico s"><use href="#i-ban"/></svg>下线</button></td></tr>
+          <tr><td class="mono sub">alice</td><td><span class="badge live">在线</span></td><td class="muted">公开</td><td>23</td><td>312 MB</td><td class="muted">12-08 21:17</td><td class="mono">3919 8870 2316</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm quiet">下线</button></td></tr>
+          <tr><td class="mono sub">xiaoyu</td><td><span class="badge idle">未发布</span></td><td class="muted">公开</td><td>0</td><td>0 MB</td><td class="muted">—</td><td class="mono">3920 1184 5521</td><td class="act"><button class="btn sm quiet">下线</button></td></tr>
+          <tr><td class="mono sub">moonlight</td><td><span class="badge live">在线</span></td><td><svg class="ico s" aria-label="有访问密码"><use href="#i-lock"/></svg></td><td>87</td><td>904 MB</td><td class="muted">12-07 23:51</td><td class="mono">3918 6631 0098</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm quiet">下线</button></td></tr>
+          <tr><td class="mono sub">spam-link</td><td><span class="badge bad">已下线 · 用户已封禁</span></td><td class="muted">公开</td><td>3</td><td>11 MB</td><td class="muted">12-06 02:14</td><td class="mono">3916 5520 8803</td><td class="act"><button class="btn sm">恢复</button></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <!-- 系统 -->
+  <div class="content" data-view="system" hidden>
+    <section class="panel">
+      <header><h2>停服</h2></header>
+      <div class="set"><div class="t"><span>停服日期</span><span class="hint">设置后，用户控制台会显示停服提醒横幅；用户的展示页不显示。</span></div><input class="input num" type="date" value="2027-02-28" style="width:180px"></div>
+      <div class="set"><div class="t"><span>开始提醒日期</span><span class="hint">从这天起在控制台显示「请及时导出」。</span></div><input class="input num" type="date" value="2026-12-28" style="width:180px"></div>
+      <div class="set"><div class="t"><span>开放新激活</span><span class="hint">停服前 7 天（2027-02-21）会自动关闭。</span></div><button class="switch" role="switch" aria-checked="true" aria-label="开放新激活"></button></div>
+      <div class="set"><div class="t"><span>销毁全部数据</span><span class="hint">为防止误操作，这一步不在网页上提供。请在服务器上运行 <code>deploy/destroy.sh</code>。</span></div><span class="badge idle">仅命令行</span></div>
+    </section>
+    <section class="panel">
+      <header><h2>敏感词</h2><span class="hint num">当前 1,284 条</span></header>
+      <div class="pad field"><textarea class="textarea" rows="5" aria-label="敏感词表，每行一个">示例词一
+示例词二
+示例词三</textarea><span class="hint">每行一个。会检查子域名、页面标题、称呼、祝福语和照片说明。</span><div><button class="btn primary sm">保存</button></div></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const titles={overview:'概览',tokens:'Token',sites:'站点',system:'系统'}
+function go(v){
+  document.querySelectorAll('[data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))
+  document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v)
+  document.getElementById('title').textContent=titles[v]
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>go(b.dataset.v))
+document.querySelectorAll('.filters').forEach(f=>f.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;f.querySelectorAll('.chip').forEach(x=>x.setAttribute('aria-pressed',x===c))}))
+document.querySelectorAll('.switch').forEach(s=>s.onclick=()=>s.setAttribute('aria-checked',s.getAttribute('aria-checked')!=='true'))
+const q=new URLSearchParams(location.search).get('view');if(q)go(q)
+</script>
+</body>
+</html>

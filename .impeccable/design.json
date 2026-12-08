@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T14:24:12+00:00",
+  "title": "Design System: 点亮一棵树",
+  "extensions": {
+    "colorMeta": {
+      "night-0": {
+        "role": "neutral",
+        "displayName": "最深夜 Night 0",
+        "canonical": "oklch(15.9% 0.024 247)",
+        "tonalRamp": [
+          "#050e17",
+          "#071420",
+          "#0c1c28",
+          "#11252f",
+          "#183140",
+          "#2a4554",
+          "#6f8a96",
+          "#c9d8de"
+        ]
+      },
+      "night-1": {
+        "role": "neutral",
+        "displayName": "夜空 Night 1",
+        "canonical": "oklch(18.6% 0.031 247)",
+        "tonalRamp": [
+          "#050e17",
+          "#071420",
+          "#0c1c28",
+          "#11252f",
+          "#183140",
+          "#2a4554",
+          "#6f8a96",
+          "#c9d8de"
+        ]
+      },
+      "night-2": {
+        "role": "neutral",
+        "displayName": "夜色面板 Night 2",
+        "canonical": "oklch(21.9% 0.032 243)",
+        "tonalRamp": [
+          "#050e17",
+          "#071420",
+          "#0c1c28",
+          "#11252f",
+          "#183140",
+          "#2a4554",
+          "#6f8a96",
+          "#c9d8de"
+        ]
+      },
+      "night-3": {
+        "role": "neutral",
+        "displayName": "面板上的控件 Night 3",
+        "canonical": "oklch(25.3% 0.032 232)",
+        "tonalRamp": [
+          "#050e17",
+          "#071420",
+          "#0c1c28",
+          "#11252f",
+          "#183140",
+          "#2a4554",
+          "#6f8a96",
+          "#c9d8de"
+        ]
+      },
+      "night-4": {
+        "role": "neutral",
+        "displayName": "悬停 Night 4",
+        "canonical": "oklch(30.0% 0.041 237)",
+        "tonalRamp": [
+          "#050e17",
+          "#071420",
+          "#0c1c28",
+          "#11252f",
+          "#183140",
+          "#2a4554",
+          "#6f8a96",
+          "#c9d8de"
+        ]
+      },
+      "snow": {
+        "role": "neutral",
+        "displayName": "雪白 Snow",
+        "canonical": "oklch(95.1% 0.022 83)",
+        "tonalRamp": [
+          "#0d0b08",
+          "#28251f",
+          "#464139",
+          "#666056",
+          "#898174",
+          "#aaa499",
+          "#cec8bf",
+          "#f2eee7"
+        ]
+      },
+      "candlelight": {
+        "role": "neutral",
+        "displayName": "烛光白 Candlelight",
+        "canonical": "oklch(96.5% 0.033 82)",
+        "tonalRamp": [
+          "#0d0b06",
+          "#29241c",
+          "#484134",
+          "#69604f",
+          "#8c816c",
+          "#aea492",
+          "#d0c8b9",
+          "#f4eee2"
+        ]
+      },
+      "frost": {
+        "role": "neutral",
+        "displayName": "霜灰 Frost",
+        "canonical": "oklch(80.6% 0.017 206)",
+        "tonalRamp": [
+          "#090c0c",
+          "#202627",
+          "#3b4445",
+          "#586465",
+          "#778587",
+          "#9ca8a9",
+          "#c1cbcd",
+          "#e8f0f1"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "雾灰 Mist",
+        "canonical": "oklch(67.3% 0.022 212)",
+        "tonalRamp": [
+          "#080c0d",
+          "#1f2728",
+          "#394447",
+          "#556468",
+          "#74868a",
+          "#98a8ac",
+          "#bfcccf",
+          "#e7f1f3"
+        ]
+      },
+      "gold": {
+        "role": "primary",
+        "displayName": "烛光金 Candle Gold",
+        "canonical": "oklch(85.6% 0.075 74)",
+        "tonalRamp": [
+          "#110902",
+          "#30220e",
+          "#533e21",
+          "#775c36",
+          "#9d7c4e",
+          "#bda079",
+          "#ddc5a5",
+          "#feebd4"
+        ]
+      },
+      "gold-hi": {
+        "role": "primary",
+        "displayName": "高光金 Gold Highlight",
+        "canonical": "oklch(90.3% 0.073 82)",
+        "tonalRamp": [
+          "#100a02",
+          "#2e230e",
+          "#503f21",
+          "#735e36",
+          "#987e4e",
+          "#b9a279",
+          "#dac7a6",
+          "#fbedd4"
+        ]
+      },
+      "gold-ink": {
+        "role": "primary",
+        "displayName": "金上墨 Gold Ink",
+        "canonical": "oklch(23.4% 0.039 67)",
+        "tonalRamp": [
+          "#0f0a06",
+          "#2c231b",
+          "#4c3f33",
+          "#6e5e4d",
+          "#927e6a",
+          "#b3a290",
+          "#d5c6b8",
+          "#f8ece1"
+        ]
+      },
+      "aurora": {
+        "role": "secondary",
+        "displayName": "极光青 Aurora Teal",
+        "canonical": "oklch(79.0% 0.119 170)",
+        "tonalRamp": [
+          "#001008",
+          "#002e20",
+          "#00503b",
+          "#007358",
+          "#109877",
+          "#5eb99b",
+          "#94dac1",
+          "#c8fce8"
+        ]
+      },
+      "violet": {
+        "role": "tertiary",
+        "displayName": "极光紫 Aurora Violet",
+        "canonical": "oklch(74.1% 0.124 297)",
+        "tonalRamp": [
+          "#0d071a",
+          "#281d40",
+          "#47376a",
+          "#685396",
+          "#8a71c3",
+          "#ab97de",
+          "#cebefa",
+          "#f2e7ff"
+        ]
+      },
+      "ember": {
+        "role": "tertiary",
+        "displayName": "余烬琥珀 Ember",
+        "canonical": "oklch(80.9% 0.128 73)",
+        "tonalRamp": [
+          "#150800",
+          "#381f00",
+          "#5e3900",
+          "#865600",
+          "#af740a",
+          "#cd9a54",
+          "#ebc18a",
+          "#ffe9c0"
+        ]
+      },
+      "berry": {
+        "role": "tertiary",
+        "displayName": "莓果红 Berry",
+        "canonical": "oklch(76.1% 0.142 21)",
+        "tonalRamp": [
+          "#1b0304",
+          "#421315",
+          "#6d282a",
+          "#9a4042",
+          "#c95b5d",
+          "#e68585",
+          "#ffb1ae",
+          "#ffddda"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "霜线 Line",
+        "canonical": "#bdd9de24"
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "重霜线 Line Strong",
+        "canonical": "#bdd9de40"
+      },
+      "aurora-dim": {
+        "role": "secondary",
+        "displayName": "极光青淡底",
+        "canonical": "#5fd3ae26"
+      },
+      "violet-dim": {
+        "role": "tertiary",
+        "displayName": "极光紫淡底",
+        "canonical": "#b39af01f"
+      },
+      "ember-dim": {
+        "role": "tertiary",
+        "displayName": "余烬淡底",
+        "canonical": "#f2b35b1f"
+      },
+      "berry-dim": {
+        "role": "tertiary",
+        "displayName": "莓果淡底",
+        "canonical": "#ff8a8a1c"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "首页首屏标题，只此一处。"
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "首页段落标题与预览祝福语标题。"
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "展示数字：事实数字、步骤序号、倒计时。"
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "品牌字标「点亮一棵树」。"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "面板标题、页头、分组标题。"
+      },
+      "stat": {
+        "displayName": "Stat",
+        "purpose": "运营后台概览计数，等宽数字。"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "控制台与后台默认正文。"
+      },
+      "body-long": {
+        "displayName": "Body Long",
+        "purpose": "首页说明段落，行宽 30–34em。"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "表单标签、小号按钮、提示条。"
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "说明文字、徽标、表头。"
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "子域名、token、订单号、配置值。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "button-lift",
+        "value": "0 6px 16px -8px #000c",
+        "purpose": "金色主按钮的落影。"
+      },
+      {
+        "name": "hero-lift",
+        "value": "0 0 0 1px #fff3d980 inset, 0 14px 30px -12px #000d",
+        "purpose": "首页大号主按钮，带内高光。"
+      },
+      {
+        "name": "frame-drop",
+        "value": "0 30px 80px -30px #000",
+        "purpose": "首页场景画框、手机样机。"
+      },
+      {
+        "name": "sheet-rise",
+        "value": "0 -12px 30px #0008",
+        "purpose": "手机端控制台设置抽屉。"
+      },
+      {
+        "name": "selected-ring",
+        "value": "0 0 0 1px #eec999",
+        "purpose": "选中的主题卡与金色描边叠加。"
+      },
+      {
+        "name": "scene-glass",
+        "value": "backdrop-filter: blur(10px)",
+        "purpose": "浮在 3D 场景上的半透明夜色面板。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.22,1,.36,1)",
+        "purpose": "所有状态过渡的缓动。"
+      },
+      {
+        "name": "duration-state",
+        "value": "180ms",
+        "purpose": "背景、边框、颜色的悬停与选中过渡。"
+      },
+      {
+        "name": "duration-lift",
+        "value": "200–250ms",
+        "purpose": "按钮上移、主题卡悬停上移 1–3px、开关滑块。"
+      },
+      {
+        "name": "duration-scene",
+        "value": "700ms",
+        "purpose": "首页切换主题时场景滤镜的过渡。"
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none",
+        "purpose": "prefers-reduced-motion 下关闭全部过渡。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "landing-mobile",
+        "value": "860px"
+      },
+      {
+        "name": "ops-mobile",
+        "value": "900px"
+      },
+      {
+        "name": "console-mobile",
+        "value": "1023px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主按钮 Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "唯一的金色主操作，如「发布」「生成」。每屏一个。",
+      "html": "<button class=\"ds-btn-primary\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m22 2-7 20-4-9-9-4Z\"/><path d=\"M22 2 11 13\"/></svg>发布</button>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-btn-primary{height:38px;padding:0 16px;border-radius:999px;border:1px solid transparent;display:inline-flex;align-items:center;gap:8px;font:600 14px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;color:var(--gold-ink);background-color:#e9c48c;background-image:linear-gradient(180deg,var(--gold-hi),#e2b878);box-shadow:0 6px 16px -8px #000c;cursor:pointer;transition:background .18s var(--ease)} .ds-btn-primary:hover{background-image:linear-gradient(180deg,#fbe4ba,#e8c084)} .ds-btn-primary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "首页大号主按钮 Hero CTA",
+      "kind": "button",
+      "refersTo": "button-hero",
+      "description": "首页「进入控制台」，浮在 3D 场景上。",
+      "html": "<button class=\"ds-btn-hero\">进入控制台</button>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-btn-hero{height:56px;padding:0 30px;border-radius:999px;border:0;font:700 17px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;letter-spacing:.08em;color:var(--gold-ink);background-color:#e9c48c;background-image:linear-gradient(180deg,var(--gold-hi),#e2b878);box-shadow:0 0 0 1px #fff3d980 inset,0 14px 30px -12px #000d;cursor:pointer;transition:transform .2s var(--ease),filter .2s} .ds-btn-hero:hover{filter:brightness(1.06);transform:translateY(-1px)} .ds-btn-hero:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "次要按钮 Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "夜色底胶囊按钮，用于「打开我的页面」等次要操作。",
+      "html": "<button class=\"ds-btn\">打开我的页面</button>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-btn{height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line-strong);background:var(--night-3);color:var(--snow);font:400 14px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;cursor:pointer;transition:background .18s var(--ease),border-color .18s var(--ease)} .ds-btn:hover{background:var(--night-4);border-color:#bdd9de66} .ds-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "危险按钮 Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "吊销、封禁、删除；淡底而非实底。",
+      "html": "<button class=\"ds-btn-danger\">吊销 token</button>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-btn-danger{height:38px;padding:0 16px;border-radius:999px;border:1px solid #ff8a8a55;background:var(--berry-dim);color:var(--berry);font:400 14px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;cursor:pointer;transition:background .18s} .ds-btn-danger:hover{background:#ff8a8a2e} .ds-btn-danger:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "输入框 Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "凹陷的夜色输入框，聚焦时边框变金。",
+      "html": "<label class=\"ds-field\"><span>子域名</span><input class=\"ds-input\" value=\"alice\"><small>最多还能改名 3 次</small></label>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-field{display:grid;gap:8px;font:400 13px/1.5 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;color:var(--frost)} .ds-field small{font-size:12px;color:var(--mist)} .ds-input{height:42px;padding:0 14px;border-radius:8px;border:1px solid var(--line-strong);background:var(--night-0);color:var(--snow);font:400 14px ui-monospace,\"SF Mono\",Menlo,monospace;outline:none;transition:border-color .18s} .ds-input:hover{border-color:#bdd9de66} .ds-input:focus{border-color:var(--gold)}"
+    },
+    {
+      "name": "分段控件 Segmented",
+      "kind": "custom",
+      "refersTo": "segmented-active",
+      "description": "二到三选一的设置，选中段金字加内描边。",
+      "html": "<div class=\"ds-seg\"><button aria-pressed=\"true\">云杉</button><button aria-pressed=\"false\">雪凇</button><button aria-pressed=\"false\">翡翠</button></div>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-seg{display:flex;width:320px;padding:3px;border-radius:10px;background:var(--night-0);border:1px solid var(--line)} .ds-seg button{flex:1;height:34px;border:0;border-radius:8px;background:transparent;color:var(--frost);font:400 13px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;cursor:pointer;transition:background .18s,color .18s} .ds-seg button:hover{color:var(--snow)} .ds-seg button[aria-pressed=true]{background:var(--night-4);color:var(--gold-hi);box-shadow:0 0 0 1px #eec99955 inset} .ds-seg button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "状态徽标 Status Badges",
+      "kind": "chip",
+      "refersTo": "badge-live",
+      "description": "文字色 + 同色淡底 + 圆点的状态徽标。",
+      "html": "<div class=\"ds-badges\"><span class=\"ds-badge live\">激活</span><span class=\"ds-badge info\">发布</span><span class=\"ds-badge warn\">敏感词拦截</span><span class=\"ds-badge bad\">已封禁</span><span class=\"ds-badge\">重置 token</span></div>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-badges{display:flex;gap:8px;flex-wrap:wrap} .ds-badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font:400 12px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;background:var(--night-3);color:var(--mist)} .ds-badge::before{content:\"\";width:6px;height:6px;border-radius:50%;background:currentColor} .ds-badge.live{color:var(--aurora);background:var(--aurora-dim)} .ds-badge.info{color:var(--violet);background:#b39af01f} .ds-badge.warn{color:var(--ember);background:var(--ember-dim)} .ds-badge.bad{color:var(--berry);background:var(--berry-dim)}"
+    },
+    {
+      "name": "筛选标签 Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "运营后台的筛选，选中为金字夜色底。",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip\" aria-pressed=\"true\">全部</button><button class=\"ds-chip\" aria-pressed=\"false\">未使用</button><button class=\"ds-chip\" aria-pressed=\"false\">已激活</button></div>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-chips{display:flex;gap:8px} .ds-chip{height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--line-strong);background:transparent;color:var(--frost);font:400 13px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;cursor:pointer;transition:background .18s,color .18s} .ds-chip:hover{color:var(--snow);background:var(--night-3)} .ds-chip[aria-pressed=true]{background:var(--night-4);color:var(--gold-hi);border-color:#eec99966} .ds-chip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "侧栏导航 Side Nav",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "运营后台侧栏，当前页金字。",
+      "html": "<nav class=\"ds-nav\"><button aria-current=\"page\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\"/><rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\"/></svg>概览</button><button><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg>站点</button></nav>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-nav{display:grid;gap:2px;width:208px;padding:12px;background:var(--night-0)} .ds-nav button{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:var(--frost);font:400 14px/1 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .18s,color .18s} .ds-nav button:hover{background:var(--night-2);color:var(--snow)} .ds-nav button[aria-current=page]{background:var(--night-3);color:var(--gold-hi)} .ds-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "停服提醒条 Notice Strip",
+      "kind": "custom",
+      "refersTo": "badge-warn",
+      "description": "有效期与停服提醒，琥珀淡底加金色链接。",
+      "html": "<div class=\"ds-notice\"><span class=\"ds-notice-ic\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/></svg></span><p>本服务将于 2027 年 2 月 28 日关闭，请在此之前导出你的圣诞树。</p><a href=\"#\">导出离线包</a></div>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-notice{display:flex;align-items:center;gap:12px;padding:10px 20px;background:var(--ember-dim);border-bottom:1px solid #f2b35b33;color:#f6d6a6;font:400 13px/1.5 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif} .ds-notice-ic{color:var(--ember);display:flex} .ds-notice p{margin:0;flex:1} .ds-notice a{color:var(--gold-hi);text-decoration:underline;text-underline-offset:3px;white-space:nowrap} .ds-notice a:hover{color:#fff2db} .ds-notice a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    },
+    {
+      "name": "面板 Panel",
+      "kind": "card",
+      "refersTo": "panel",
+      "description": "夜色面板，发丝线头部，无阴影。",
+      "html": "<section class=\"ds-panel\"><header>服务器</header><div class=\"ds-panel-body\"><div class=\"ds-kv\"><span>磁盘</span><span>38.2 GB / 100 GB</span></div><div class=\"ds-meter\"><i></i></div></div></section>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-panel{width:360px;border:1px solid var(--line);border-radius:12px;background:var(--night-2);color:var(--snow);font:400 14px/1.55 \"PingFang SC\",\"Microsoft YaHei UI\",\"Noto Sans SC\",system-ui,sans-serif} .ds-panel header{padding:16px 20px;border-bottom:1px solid var(--line);font-size:15px;font-weight:600} .ds-panel-body{padding:20px;display:grid;gap:10px} .ds-kv{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums} .ds-kv span:first-child{color:var(--mist)} .ds-meter{height:8px;border-radius:99px;background:var(--night-0);overflow:hidden} .ds-meter i{display:block;width:38%;height:100%;background:var(--gold)}"
+    },
+    {
+      "name": "地址条 Address Pill",
+      "kind": "custom",
+      "refersTo": "button-secondary",
+      "description": "控制台顶栏的等宽子域名地址，可复制。",
+      "html": "<div class=\"ds-addr\"><b>alice<span>.christmastree.site</span></b><button aria-label=\"复制链接\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg></button></div>",
+      "css": ":root{--night-0:#050e17;--night-1:#071420;--night-2:#0c1c28;--night-3:#11252f;--night-4:#183140;--line:#bdd9de24;--line-strong:#bdd9de40;--snow:#f6eedf;--frost:#b4c3c5;--mist:#879a9e;--gold:#eec999;--gold-hi:#f8dba8;--gold-ink:#2a1a08;--aurora:#5fd3ae;--aurora-dim:#5fd3ae26;--violet:#b39af0;--ember:#f2b35b;--ember-dim:#f2b35b1f;--berry:#ff8a8a;--berry-dim:#ff8a8a1c;--ease:cubic-bezier(.22,1,.36,1)}.ds-addr{display:inline-flex;align-items:center;gap:10px;height:38px;padding:0 6px 0 14px;border-radius:999px;background:var(--night-2);border:1px solid var(--line)} .ds-addr b{font:500 14px ui-monospace,\"SF Mono\",Menlo,monospace;color:var(--snow)} .ds-addr b span{color:var(--mist)} .ds-addr button{width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--frost);display:grid;place-items:center;cursor:pointer} .ds-addr button:hover{background:var(--night-3);color:var(--snow)} .ds-addr button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "雪夜里亮着的那扇窗",
+    "overview": "整个系统住在一个冬夜里。页面底色是极光下的深海军蓝，界面不是贴在场景上的另一层皮肤，而是场景里的物件：半透明的夜色面板像窗玻璃，发丝细的冷色线框像霜，唯一会发光的是暖金色，像窗里的烛光。人们多半在夜里、在微信里、在手机上打开它，所以暗色不是风格选择，而是环境本身。\n\n三个界面共用同一套材料，但音量不同。首页（Persuade）让 3D 树占满视口，衬线大标题压在场景暗部上，靠渐变遮罩保证可读；控制台和运营后台（Operate）把场景收进一个舞台或彻底退场，用分层的夜色面板、13–14px 的无衬线正文和密排的表单把清晰度放在第一位。衬线只在品牌和大标题出现，操作界面里几乎全是无衬线。\n\n色彩以「一盏灯」为原则：金色是唯一的操作和选中色，状态色（青绿、紫、琥珀、莓红）只出现在小面积的徽标、圆点和提示条里，从不做大块底色。",
+    "keyCharacteristics": [
+      "深夜蓝的五级夜色阶（night-0 到 night-4）构成全部表面层次，靠明度递进而非阴影区分层级",
+      "暖金是唯一操作色：主按钮、选中描边、进度填充、当前导航文字",
+      "发丝线框（约 14%–25% 不透明度的冷霜色）代替实线分隔",
+      "胶囊形按钮、徽标、标签；8–18px 的柔和圆角用于面板和图像",
+      "Noto Serif SC 只用于品牌字标、展示标题和展示数字；界面一律 PingFang / 系统无衬线",
+      "lucide 线性图标，1.75 描边，16 / 18 / 22px 三档"
+    ],
+    "rules": [
+      {
+        "name": "The One Lamp Rule",
+        "body": "金色是夜里唯一的灯。任何可点击的主操作、任何「当前选中」都用金色；其他颜色不得冒充操作色。一屏里只有一个金色实心按钮。",
+        "section": "colors"
+      },
+      {
+        "name": "The Status Is Small Rule",
+        "body": "青、紫、琥珀、莓红只以文字色 + 同色约 12%–15% 透明度淡底出现（徽标、圆点、提示条、图标圆）。不做大块填充，不做按钮实底。",
+        "section": "colors"
+      },
+      {
+        "name": "The No Pure Black, No Pure White Rule",
+        "body": "最深是 `night-0`，最亮的正文是 `snow`；纯白只留给二维码底和照片上的叠字。",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Is Ceremony Rule",
+        "body": "衬线只给品牌、展示标题和展示数字。按钮、表单、表格、导航、正文一律无衬线；运营后台里衬线只出现在侧栏字标上。",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is Data Rule",
+        "body": "等宽字体只出现在机器生成或要逐字核对的字符串上（`alice.christmastree.site`、token、订单号）。等宽字不做装饰。",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal First Rule",
+        "body": "面板与面板之间不加阴影，用夜色阶和发丝线分层。阴影只属于浮在场景上的东西。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** 把 `gold` 留给主操作和「当前选中」，每屏只放一个金色实心按钮。",
+      "**Do** 用 `night-0` 到 `night-4` 的明度递进来分层，用 `line` / `line-strong` 发丝线分隔。",
+      "**Do** 让状态色以「文字色 + 同色淡底 + 圆点」的徽标形式出现。",
+      "**Do** 所有按钮、徽标、标签用全胶囊；容器圆角按 8 / 10 / 12 / 18px 随尺寸递增。",
+      "**Do** 在场景上叠字时加深色渐变遮罩，保证文字对比度。",
+      "**Do** 数据数字用无衬线 + `tabular-nums`；地址、token、订单号用等宽字体。",
+      "**Do** 图标统一用 lucide，1.75 描边、圆头圆角，16 / 18 / 22px。",
+      "**Do** 焦点统一为 2px `gold` 外描边、2px 偏移；在 `prefers-reduced-motion` 下关闭过渡。"
+    ],
+    "donts": [
+      "**Don't** 把青、紫、琥珀或莓红做成按钮实底或大面积背景。",
+      "**Don't** 在按钮、表单、表格、导航里用衬线字。",
+      "**Don't** 用纯黑底或纯白正文；纯白只用于二维码底和照片叠字。",
+      "**Don't** 给平铺在夜色背景上的面板加投影；阴影只属于浮在场景上的物件和手机抽屉。",
+      "**Don't** 在等宽字体里放普通文案或标题。",
+      "**Don't** 在查看页（用户的树）上放任何品牌链接或品牌字标。"
+    ]
+  }
+}
