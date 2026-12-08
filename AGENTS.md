@@ -15,7 +15,14 @@ All decisions below were approved by the user. Treat them as binding; raise a co
 
 ## State
 
-No application code exists yet. The next milestone is **P0** (ARCHITECTURE §15): scaffold the pnpm monorepo laid out in §14, import aurora-noel into `packages/renderer`, and make it render entirely from one `TreeConfig` JSON. Until then, `package.json` has no build, lint or test commands; add them as you scaffold, and record any that are not obvious here.
+P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. Next is **P1**.
+
+## Commands
+
+- `npm i -g pnpm@9` once (Node 26 ships without corepack), then `pnpm install`.
+- `pnpm test` (vitest), `pnpm typecheck`, `pnpm build`.
+- `pnpm dev:viewer` → http://127.0.0.1:5173/. Without `window.__TREE__` the viewer loads `apps/viewer/public/fixtures/{name}.json` via `?fixture=name` (default `default`). Add `?lite` for the low-end path.
+- Workspace packages are consumed as source (`exports` point at `src/`); there is no per-package build step.
 
 ## Conventions
 
@@ -33,4 +40,4 @@ No application code exists yet. The next milestone is **P0** (ARCHITECTURE §15)
 - **Mockup query params need HTTP.** Deep links like `console.html?tab=site` and `ops.html?view=tokens` only work over HTTP: run `python3 -m http.server 4792 --bind 127.0.0.1` inside `design/mockups/`.
 - **Icon sprite is inlined.** Each mockup HTML contains a copy of `assets/icons.svg` (lucide, generated from `lucide-react`'s icon nodes). When you add an icon, regenerate the sprite and update the inline copies. Production code should use `lucide-react` directly.
 - **Rasters need provenance.** Every raster under `design/` carries its source via `impeccable embed-prompt`. Run `impeccable embed-prompt --scan design/mockups/assets` after adding images.
-- **aurora-noel quirks.** It needs Node 22.12+. Its `postinstall` / `build` runs `scripts/copy-hands.mjs` to copy MediaPipe assets into `public/`. Append `?lite` to its URL for the low-end render path.
+- **aurora-noel quirks.** It needs Node 22.12+. The viewer's `predev` / `prebuild` runs `scripts/copy-hands.mjs` to copy MediaPipe assets into `apps/viewer/public/mediapipe/` (gitignored).

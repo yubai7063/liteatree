@@ -1,0 +1,25 @@
+import type { TreeConfig } from '@tree/config'
+
+export type HandState = { x: number; y: number; present: boolean; gesture: 'idle' | 'open' | 'pinch' | 'fist' | string }
+export type WorldStatus = 'idle' | 'hover' | 'burst'
+
+export interface WorldOptions {
+  mode?: 'view' | 'preview'
+  /** Upstream ?lite path: fewer particles, no bloom. */
+  lite?: boolean
+  /** Maps a gallery assetId to an image URL. Defaults to /media/{id}/{size}. */
+  resolveAsset?: (assetId: string, size: 'thumb' | 'large') => string
+  hand?: { current: HandState }
+  /** Audio level 0..1, read every frame. */
+  audio?: { current: number }
+  onStatus?: (status: WorldStatus) => void
+}
+
+export interface World {
+  /** Apply a new resolved config. Colours update in place; counts rebuild what they need. */
+  apply(config: TreeConfig): void
+  setMode(mode: 'tree' | 'float'): void
+  dispose(): void
+}
+
+export function createWorld(element: HTMLElement, config: TreeConfig, options?: WorldOptions): World

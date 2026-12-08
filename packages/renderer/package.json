@@ -1,0 +1,23 @@
+{
+  "name": "@tree/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./random": "./src/random.js"
+  },
+  "dependencies": {
+    "three": "0.181.2"
+  },
+  "peerDependencies": {
+    "@tree/config": "workspace:*"
+  },
+  "devDependencies": {
+    "@tree/config": "workspace:*"
+  }
+}
