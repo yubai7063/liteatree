@@ -11,22 +11,32 @@ import { connect, migrate } from '../db'
 import { readEnv } from '../env'
 import { totpFor } from '../ops'
 
-const rl = createInterface({ input: stdin, output: stdout })
+const rl = createInterface({ input: stdin, output: stdout, terminal: stdin.isTTY })
+// An async iterator buffers lines, so answers piped in all at once aren't lost between prompts.
+const lines = rl[Symbol.asyncIterator]()
+let muted = false
+const echo = (rl as any)._writeToOutput?.bind(rl)
+;(rl as any)._writeToOutput = (s: string) => { if (!muted) echo?.(s) }
 
-/** Reads a line without echoing it (readline's internal echo hook, the usual trick). */
+async function ask(prompt: string): Promise<string> {
+  stdout.write(prompt)
+  const { value } = await lines.next()
+  return (value ?? '') as string
+}
+/** Same, without echoing what is typed. */
 async function secret(prompt: string): Promise<string> {
   stdout.write(prompt)
-  const echo = (rl as any)._writeToOutput
-  ;(rl as any)._writeToOutput = () => {}
+  muted = true
   try {
-    return await rl.question('')
+    const { value } = await lines.next()
+    return (value ?? '') as string
   } finally {
-    ;(rl as any)._writeToOutput = echo
+    muted = false
     stdout.write('\n')
   }
 }
 
-const username = (await rl.question('运营账号用户名 [admin]: ')).trim() || 'admin'
+const username = (await ask('运营账号用户名 [admin]: ')).trim() || 'admin'
 if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(username)) throw new Error('用户名 3–32 位，只能用字母、数字和 _ . -')
 const password = await secret('密码（至少 12 位）: ')
 if (password.length < 12) throw new Error('密码至少 12 位')
