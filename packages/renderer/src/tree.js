@@ -128,6 +128,7 @@ const pointVertex=`
   uniform float pixels;
   uniform float audio;
   uniform float garland;
+  uniform float assemble;
   attribute vec3 drift;
   attribute vec3 color;
   attribute float seed;
@@ -143,14 +144,25 @@ const pointVertex=`
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
+    float intro=1.-assemble;
+    float vortex=pow(intro,1.35);
+    if(vortex>.0001){
+      vec3 outer=position+drift*(1.3+.7*seed);
+      outer.y+=sin(s+intro*4.)*1.8*vortex;
+      p=mix(p,outer,vortex);
+      float dist=length(p.xz);
+      float spin=vortex*(10.5+18./(1.5+dist*.35)+seed*3.2);
+      float cs=cos(spin), sn=sin(spin);
+      p.xz=vec2(p.x*cs-p.z*sn,p.x*sn+p.z*cs);
+    }
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
     vBurst=smoothstep(0.06,.78,spread);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
-    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
+    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst)*(1.+vortex*.65);
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    float sparkSize=size+vBurst*(3.8+5.1*seed*seed);
+    float sparkSize=size+vBurst*(3.8+5.1*seed*seed)+vortex*(1.8+2.6*seed);
     gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.);
     gl_Position=projectionMatrix*mv;
   }
@@ -176,7 +188,7 @@ export function makePoints(rows, garland=false) {
   for(const [name,size] of [['position',3],['drift',3],['color',3],['seed',1],['size',1],['kind',1]]) {
     geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]),size))
   }
-  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0} }
+  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -498,13 +510,14 @@ export function makeTree(lite, config) {
   update(config)
   return {
     root:tree, update,
-    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce}) {
+    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
       if(!reduce && floating<.05) tree.rotation.y+=dt*.12
-      body.visible=floating<.98
-      const size=Math.max(.001,1-floating)
+      const bodyReveal=T.MathUtils.smoothstep(assemble,.62,1)
+      body.visible=floating<.98 && bodyReveal>.01
+      const size=Math.max(.001,(1-floating)*(.85+.15*bodyReveal))
       body.scale.setScalar(size)
       body.position.y=(1-size)*-.45
-      dissolve.value=T.MathUtils.smoothstep(spread,.04,.61)
+      dissolve.value=Math.max(T.MathUtils.smoothstep(spread,.04,.61),1-bodyReveal)
       foliage.visible=dissolve.value<1
       const crownWidth=1+.21*dissolve.value
       foliage.scale.set(crownWidth,1,crownWidth)
@@ -512,10 +525,10 @@ export function makeTree(lite, config) {
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
       topper.group.scale.setScalar(1+audio*.19)
-      topper.lamp.intensity=3+audio*12
+      topper.lamp.intensity=(3+audio*12)*bodyReveal
       for(const points of [particles,bulbs.points,topper.glow]) {
         const u=points.material.uniforms
-        u.time.value=time;u.pixels.value=pixels;u.audio.value=audio
+        u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=assemble
       }
       const u=particles.material.uniforms
       u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth
