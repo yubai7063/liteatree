@@ -7,6 +7,7 @@ import { HandController } from './hand'
 import { Intro } from './intro'
 import { Title } from './title'
 import { countdown } from './countdown'
+import { PhotoViewer } from './photo-viewer'
 import './styles.css'
 
 // The server injects the published config as window.__TREE__ (ARCHITECTURE §3.2).
@@ -75,12 +76,14 @@ function Panel({kind,close,children}) {
   </dialog>
 }
 
-function Gallery({photos}) {
+function Gallery({photos,open}) {
   if(!photos.length)return <p className="gallery-empty">相册里还没有照片。</p>
   return <div className="gallery-panel">
     <div className="gallery-grid">
-      {photos.map(photo=><figure className="gallery-tile" key={photo.assetId}>
-        <img src={mediaUrl(photo.assetId,'thumb')} alt={photo.caption||'照片'} loading="lazy"/>
+      {photos.map((photo,index)=><figure className="gallery-tile" key={photo.assetId}>
+        <button type="button" aria-label={'查看'+(photo.caption?'：'+photo.caption:'照片 '+(index+1))} onClick={()=>open(index)}>
+          <img src={mediaUrl(photo.assetId,'thumb')} alt="" loading="lazy"/>
+        </button>
       </figure>)}
     </div>
   </div>
@@ -90,7 +93,7 @@ function Help() {
   return <div className="help-list">
     <p><Mouse size={19}/><span><strong>旋转和缩放</strong>拖动画面旋转，滚轮或双指缩放。</span></p>
     <p><Sparkles size={19}/><span><strong>星光绽放</strong>按住画面让星光散开，松手后回到树上。</span></p>
-    <p><Images size={19}/><span><strong>查看照片</strong>悬停或轻点相框可翻转拉近。用拇指和食指捏合可抓住照片，分开手指可放回。</span></p>
+    <p><Images size={19}/><span><strong>查看照片</strong>悬停或轻点相框可翻转拉近，点击相框（手机上再点一次）可全屏查看。用拇指和食指捏合可抓住照片，分开手指可放回。</span></p>
     <p><Hand size={19}/><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光。</span></p>
   </div>
 }
@@ -106,12 +109,21 @@ function App({ config }) {
   const [status,setStatus]=useState('idle')
   const [error,setError]=useState(false)
   const [trackIndex,setTrackIndex]=useState(0)
+  const [photoIndex,setPhotoIndex]=useState(null)
   const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), level=useRef(0)
   // The scene module loads asynchronously; a config that arrives meanwhile (preview postMessage) must not be lost.
   const latestConfig=useRef(config)
   latestConfig.current=config
   const sound=useSound(level)
   const track=tracks[trackIndex]
+  const photos=config.gallery.photos
+  // The renderer reports an assetId; the console preview never opens the full-screen view.
+  const openPhoto=useRef(null)
+  openPhoto.current=assetId=>{
+    if(preview)return
+    const index=latestConfig.current.gallery.photos.findIndex(photo=>photo.assetId===assetId)
+    if(index>=0)setPhotoIndex(index)
+  }
 
   useEffect(()=>{ document.title=text.pageTitle },[text.pageTitle])
   useEffect(()=>{loadScene().catch(()=>{})},[])
@@ -120,7 +132,7 @@ function App({ config }) {
     let cancelled=false
     loadScene().then(({createWorld})=>{
       if(cancelled)return
-      world.current=createWorld(view.current,latestConfig.current,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,resolveAsset:mediaUrl})
+      world.current=createWorld(view.current,latestConfig.current,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,onOpenPhoto:id=>openPhoto.current(id),resolveAsset:mediaUrl})
       world.current.setMode(mode)
     }).catch(error=>{
       if(cancelled)return
@@ -184,8 +196,10 @@ function App({ config }) {
       </footer>
       {tracking&&<HandController currentHand={hand} onStatus={setCameraStatus}/>}
       {error&&<div className="world-error" role="alert"><Aperture size={21}/> 当前设备无法打开 3D 场景。请检查浏览器的 WebGL 支持。<a href="?lite">试用轻量模式</a></div>}
+      {photoIndex!==null&&photos[photoIndex]&&<PhotoViewer photos={photos} index={photoIndex} setIndex={setPhotoIndex}
+        close={()=>setPhotoIndex(null)} mediaUrl={mediaUrl}/>}
       {panel&&<Panel key={panel} kind={panel} close={()=>setPanel(null)}>
-        {panel==='gallery'&&<Gallery photos={config.gallery.photos}/>}
+        {panel==='gallery'&&<Gallery photos={photos} open={setPhotoIndex}/>}
         {panel==='help'&&<Help/>}
       </Panel>}
     </>}

@@ -1,0 +1,21 @@
+{
+  "name": "@tree/landing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@tree/config": "workspace:*",
+    "@tree/renderer": "workspace:*",
+    "@tree/ui": "workspace:*",
+    "lucide": "0.556.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.4.1"
+  }
+}

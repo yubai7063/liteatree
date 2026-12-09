@@ -116,7 +116,7 @@
 
 ### 4.5 运营后台
 - 入口 `admin.{域名}/ops`，用独立的超级管理员账号登录，需要 **TOTP 二次验证**。
-- 账号通过 CLI 初始化：`pnpm ops:init`。
+- 账号通过 CLI 初始化：`pnpm ops:init`。密码用 argon2id 哈希（和用户 token 相同的库），TOTP 用 `otpauth`，同一个 30 秒步长的验证码只能用一次（`ops_admins.totp_last_step`）。
 
 ---
 
@@ -196,8 +196,8 @@ TreeConfig {
   - **可以实时生效的参数**（颜色、雾、辉光、雪量）改成 uniform 或材质属性，修改后立即更新。
   - **需要重建的参数**（天空类型、地形类型、粒子数、树顶装饰）改变时，销毁并重建对应的 mesh。
 - 天空和地形改成插拔式模块，每个模块实现同一个接口：`{ object, update(cfg), tick(t), dispose() }`。
-- 对外 API：`createWorld(el, config, { mode: 'view' | 'preview' })`、`world.apply(config)`、`world.dispose()`。
-- 相册改为先加载缩略图，点击后再加载大图。
+- 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto })`、`world.apply(config)`、`world.setPaused(paused)`、`world.dispose()`。
+- 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
 - **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
 - **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场页、不播放音乐。
 - **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；`?lite` 强制开启，`?full` 强制关闭。
@@ -207,10 +207,13 @@ TreeConfig {
 
 ## 10. 前端应用
 
-> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`；2026-12-09 补充 `auth.html`：登录、激活、token 重置、运营登录，`viewer-states.html`：查看页的访问密码、不存在、未发布、已下线和开场页；用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
+> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`；2026-12-09 补充 `auth.html`：登录、激活、token 重置、运营登录，`viewer-states.html`：查看页的访问密码、不存在、未发布、已下线和开场页；P3 补充 `photo-view.html`：查看页的全屏看照片；用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
 
 ### 10.1 首页展示页（`apps/landing`）
 - 全屏的 3D 示例圣诞树作为背景，加上标语、功能亮点和「进入控制台」按钮。
+- 实现（P3）：原生 TS + Vite，直接引入 `@tree/renderer`（懒加载，首屏 JS 约 10KB）；四个主题卡片用 `resolveConfig({ theme })` 切换实时画面。低端设备（同 §9 的判断）、`prefers-reduced-motion` 或没有 WebGL 时只显示静态海报；首屏滚出视口时暂停渲染。
+- 「进入控制台」指向 `admin.{当前域名}`；示例地址用当前域名。购买链接来自环境变量 `BUY_URL`：服务端把它写进 `<meta name="tree:buy">`，为空时页面隐藏「去购买」。
+- 设计稿里季节说明旁的「了解导出」按钮暂不显示，等导出功能上线（P5）再加。
 
 ### 10.2 用户控制台（`apps/console`，`admin.{域名}/`）
 - **手机优先，电脑上也要好用**：手机上方是预览、下方是可拖动的设置面板，分组用标签页切换；电脑上左右两栏。
@@ -287,6 +290,7 @@ settings(key text pk, value jsonb)                             -- 停服日期�
 ```
 packages/config     zod schema、默认值、主题预设、敏感词工具（三端共享）
 packages/renderer   改造后的 aurora-noel 渲染器
+packages/ui         共享的设计令牌 tokens.css 和示意图（控制台、首页共用）
 apps/viewer         查看页入口（读取 window.__TREE__）；也用于构建离线包
 apps/landing        首页展示页
 apps/console        用户控制台 + /ops 运营后台
@@ -347,7 +351,7 @@ docs/               设计文档
 |---|---|---|---|
 | GET | `/_v/?preview` | 预览 iframe：同一份查看页构建产物，与控制台同源（§9） | P2 |
 | GET | `/media/{assetId}/{size}` | 控制台和预览用：只校验资源属于当前 session 的用户，不要求已发布 | P2 |
-| GET | `/`、`/ops`、其他路径 | 控制台 SPA（`apps/console` 构建产物），未匹配的路径回退到 `index.html` | P3 |
+| GET | `/`、`/ops`、其他路径 | 控制台 SPA（`apps/console` 构建产物，路径由 `CONSOLE_DIST` 覆盖），未匹配的路径回退到 `index.html`；`/assets/` 下找不到的文件返回 404。HTML 一律 `no-cache`，`assets/` 下带哈希的文件长期缓存 | P3 |
 
 **公开信息**
 
@@ -397,13 +401,14 @@ docs/               设计文档
 | POST | `/api/ops/login` | `{ username, password }` → 设置短期的「待验证」cookie | P3 |
 | POST | `/api/ops/totp` | `{ code }` → 设置运营 session（独立的 cookie，有效期 12 小时） | P3 |
 | POST | `/api/ops/logout` | | P3 |
+| GET | `/api/ops/me` | `{ username }`；未登录 → 401。运营后台进入时用它判断是否显示登录页 | P3 |
 | GET | `/api/ops/overview` | token 各状态数量、存储总用量、磁盘剩余空间、最近一次备份、最近动态 | P3 |
 | POST | `/api/ops/tokens/batch` | `{ count, batch }` → 直接返回 CSV 下载 | P3 |
 | GET | `/api/ops/tokens` | `?q=&status=&cursor=`，q 可以是 token 后 4 位、订单号或子域名 | P3 |
 | POST | `/api/ops/tokens/{id}/reissue` | 为这个用户补发新 token，返回明文 | P3 |
 | POST | `/api/ops/tokens/{id}/revoke` | | P3 |
-| GET | `/api/ops/sites` | `?q=&status=&cursor=` | P3 |
-| POST | `/api/ops/sites/{id}/takedown`、`/restore` | 下线或恢复，并清除查看页缓存 | P3 |
+| GET | `/api/ops/sites` | `?q=&status=&cursor=`，status 为 `live`、`unpublished`、`taken_down` | P3 |
+| POST | `/api/ops/sites/{id}/takedown`、`/restore` | 下线或恢复，并清除查看页缓存；恢复时同时解除对这个用户的封禁 | P3 |
 | POST | `/api/ops/users/{id}/ban` | 封禁用户：站点下线，所有 session 和 token 失效 | P3 |
 | GET/PUT | `/api/ops/settings` | 停服日期、提醒开始日期、是否开放激活、敏感词表 | 之后 |
 
@@ -411,7 +416,7 @@ docs/               设计文档
 
 | 命令 | 说明 |
 |---|---|
-| `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名和密码，生成新的 TOTP 密钥并在终端显示二维码。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致。**P3** 随运营登录一起做 |
+| `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名（默认 admin）和密码（至少 12 位，输两次），生成新的 TOTP 密钥并在终端显示二维码和 base32 密钥；同时注销所有运营 session。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致 |
 | `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个）：`--shutdown 2027-02-28 --notice-from 2026-12-28 --activation on\|off --words words.txt`，不带参数时显示当前值 |
 | `pnpm ops:tokens --count N --batch "备注"` | 运营后台上线之前用它批量生成 token，输出 CSV |
 | `pnpm db:migrate` | 执行数据库迁移（服务启动时也会自动执行） |
@@ -422,7 +427,8 @@ docs/               设计文档
 - `assets.site_id`：省略，一个用户只有一个站点，用 `user_id` 即可。`referenced` 改为在保存草稿或发布时重新计算。
 - 新增 `events(id, at, kind, user_id null, site_id null, detail jsonb)`：激活、发布、重置 token、敏感词拦截、下线等事件，供运营概览的「最近动态」使用。P2 就开始写入。
 - 激活过程不需要新表：激活 cookie 本身就是签名的 `{ tokenId, exp }`。
-- 实现：`apps/server/migrations/001_init.sql`。
+- 运营登录（P3）：`ops_admins.totp_last_step bigint` 防止验证码重放；新增 `ops_sessions(id, admin_id, expires_at, created_at)`。重新运行 `pnpm ops:init` 会清空所有运营 session。
+- 实现：`apps/server/migrations/001_init.sql`、`002_ops.sql`。
 
 ### 16.6 敏感词策略（2026-12-09 确认）
 

@@ -13,12 +13,16 @@ export interface WorldOptions {
   /** Audio level 0..1, read every frame. */
   audio?: { current: number }
   onStatus?: (status: WorldStatus) => void
+  /** A gallery photo was opened: second tap on a pulled-close card (touch) or a click (mouse). Placeholders never fire. */
+  onOpenPhoto?: (assetId: string) => void
 }
 
 export interface World {
   /** Apply a new resolved config. Colours update in place; counts rebuild what they need. */
   apply(config: TreeConfig): void
   setMode(mode: 'tree' | 'float'): void
+  /** Stop or resume the render loop, e.g. while the canvas is scrolled out of view. */
+  setPaused(paused: boolean): void
   dispose(): void
 }
 

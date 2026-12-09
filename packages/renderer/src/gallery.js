@@ -195,10 +195,13 @@ export function makeGallery(reduce, renderer) {
     return results[0]?.object.userData.id ?? null
   }
 
+  // Touch: the first tap pulls a card close, a second tap on that card asks to open it.
+  // Returns { hit, open } where open is the card id to open full-screen, or null.
   function tap(camera, x, y) {
     const hit = hitTest(camera, x, y)
-    tapped = hit && hit !== tapped ? hit : null
-    return Boolean(hit)
+    const again = hit !== null && hit === tapped
+    tapped = hit
+    return { hit: hit !== null, open: again ? hit : null }
   }
 
   function frame(camera, input, time, dt, orbitAngle) {
@@ -280,7 +283,7 @@ export function makeGallery(reduce, renderer) {
   }
 
   return {
-    root, update, frame, tap,
+    root, update, frame, tap, hitTest,
     dispose() {
       update([])
       frameModel.dispose()

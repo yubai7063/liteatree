@@ -130,10 +130,10 @@ function snowfall(count) {
 
 /**
  * Render a tree from a resolved TreeConfig (see @tree/config).
- * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus }
+ * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId) }
  */
 export function createWorld(element, initialConfig, options={}) {
-  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb' }=options
+  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb' }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -201,7 +201,10 @@ export function createWorld(element, initialConfig, options={}) {
   let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
+  const press={x:0,y:0,at:0}
   const surface=renderer.domElement
+  // Placeholder cards (no uploaded photos) have nothing to open.
+  const openPhoto=id=>{ if(id && !id.startsWith('default-'))onOpenPhoto(id) }
   function coordinates(event) {
     const rect=surface.getBoundingClientRect()
     if(!rect.width || !rect.height)return
@@ -213,9 +216,14 @@ export function createWorld(element, initialConfig, options={}) {
     if(event.button!==0 || activePointer!==null)return
     activePointer=event.pointerId
     coordinates(event)
-    if(event.pointerType==='touch' && gallery.tap(camera,mouse.x,mouse.y)) {
-      mouse.active=false
-      return
+    press.x=event.clientX; press.y=event.clientY; press.at=performance.now()
+    if(event.pointerType==='touch') {
+      const result=gallery.tap(camera,mouse.x,mouse.y)
+      if(result.hit) {
+        mouse.active=false
+        openPhoto(result.open)
+        return
+      }
     }
     mouse.pinch=true
   }
@@ -223,6 +231,12 @@ export function createWorld(element, initialConfig, options={}) {
     if(event.pointerId!==activePointer)return
     activePointer=null
     mouse.pinch=false
+    // A short mouse click (not a drag or a hold-to-burst) on a card opens it.
+    if(event.type==='pointerup' && event.pointerType!=='touch' && performance.now()-press.at<350
+      && Math.hypot(event.clientX-press.x,event.clientY-press.y)<6) {
+      coordinates(event)
+      openPhoto(gallery.hitTest(camera,mouse.x,mouse.y))
+    }
     if(event.pointerType==='touch' || event.type==='pointercancel')mouse.active=false
   }
   const leave=()=>{ mouse.active=false }
@@ -325,6 +339,12 @@ export function createWorld(element, initialConfig, options={}) {
   return {
     apply,
     setMode(next){ mode=next },
+    setPaused(next){
+      if(disposed || next===(frameId===0))return
+      cancelAnimationFrame(frameId)
+      frameId=0
+      if(!next){prev=null;frameId=requestAnimationFrame(tick)}
+    },
     dispose(){
       disposed=true
       cancelAnimationFrame(frameId)
