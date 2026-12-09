@@ -54,6 +54,42 @@
         ],
         "createdAt": "2026-12-09T03:13:41.940Z",
         "reason": "Claude: viewer keeps aurora-noel's own fonts (Cormorant titles, DM Sans stack) for P0 parity; DESIGN.md covers console/landing/ops"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "apps/console/src/editor/editor.css"
+        ],
+        "createdAt": "2026-12-09T04:30:20.930Z",
+        "reason": "Claude: L35 is a 1px neutral column divider (--line) between preview and settings panel, not an accent bar on a rounded box"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "apps/landing/index.html"
+        ],
+        "createdAt": "2026-12-09T04:30:20.941Z",
+        "reason": "Claude: h1 is clamp(44px,5.6vw,82px) vs 15-18px body (>2.4x); styles copied from the approved landing.html mockup"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "dm sans",
+        "files": [
+          "design/mockups/photo-view.html"
+        ],
+        "createdAt": "2026-12-09T04:30:20.952Z",
+        "reason": "Claude: DM Sans is the viewer's bundled font (commit 8d638c7); photo view is a viewer surface"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "sans\",sans-serif",
+        "files": [
+          "design/mockups/photo-view.html"
+        ],
+        "createdAt": "2026-12-09T04:30:20.963Z",
+        "reason": "Claude: parse fragment of the same DM Sans font stack"
       }
     ]
   }
