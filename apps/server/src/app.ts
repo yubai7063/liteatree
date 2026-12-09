@@ -4,6 +4,7 @@ import type { Deps } from './deps'
 import { ApiError, hostname } from './http'
 import { mediaRoutes } from './media'
 import { opsRoutes } from './ops'
+import { securityHeaders } from './security'
 import { activationOpen, readSettings } from './settings'
 import { siteRoutes } from './site'
 import { consoleApp, landingApp } from './static'
@@ -70,6 +71,7 @@ export function createApp(deps: Deps) {
   viewer.onError(onError)
 
   const app = new Hono()
+  app.use('*', securityHeaders(deps.env.https))
   app.all('*', c => {
     const host = classifyHost(hostname(c), deps.env.domain)
     if (host?.kind === 'admin') return admin.fetch(c.req.raw, c.env)

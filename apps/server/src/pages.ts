@@ -1,4 +1,5 @@
 import { escapeHtml } from './http'
+import { contentSecurityPolicy, scriptHash } from './security'
 
 // The viewer's status screens, ported from design/mockups/viewer-states.html. Server-rendered and self-contained:
 // no renderer, no web fonts, no platform branding (AGENTS.md: viewer pages stay clean).
@@ -84,6 +85,9 @@ ${body}
 </body>
 </html>`
 }
+
+/** The status pages' two possible inline scripts, allowed by hash (security.ts). */
+export const PAGE_CSP = contentSecurityPolicy([scriptHash(`${SKY};`), scriptHash(`${SKY};${PEEK}`)])
 
 export type PasswordState = 'ask' | 'wrong' | 'limit'
 

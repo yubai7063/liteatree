@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.data
+**/.env
+**/.env.*
+.git
+.agents
+.claude
+.codex
+.impeccable
+design
+apps/viewer/public/mediapipe
+deploy
+*.log
+.DS_Store

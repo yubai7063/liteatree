@@ -7,6 +7,8 @@ export interface Env {
   secret: string
   /** Media root: files live at {mediaDir}/u/{userId}/ (§3). */
   mediaDir: string
+  /** Daily pg_dump files written by the backup container (deploy/backup.sh). Read-only here. */
+  backupDir: string
   /** apps/viewer build output, built with base /_v/. */
   viewerDist: string
   /** apps/console build output, served on admin.{domain}. */
@@ -17,7 +19,7 @@ export interface Env {
   buyUrl: string
   /** Secure cookies and https links. Off for http://*.localhost in dev. */
   https: boolean
-  /** Behind Caddy: take the client IP from the last X-Forwarded-For entry. */
+  /** Behind the reverse proxy (Nginx Proxy Manager): take the client IP from the last X-Forwarded-For entry. */
   trustProxy: boolean
 }
 
@@ -37,6 +39,7 @@ export function readEnv(source = process.env): Env & { databaseUrl: string; port
     databaseUrl: need('DATABASE_URL'),
     port: Number(source.PORT ?? 8787),
     mediaDir: source.MEDIA_DIR ?? (local ? fileURLToPath(new URL('../.data/media', import.meta.url)) : '/data/media'),
+    backupDir: source.BACKUP_DIR ?? (local ? fileURLToPath(new URL('../.data/backup', import.meta.url)) : '/data/backup'),
     viewerDist: source.VIEWER_DIST ?? fileURLToPath(new URL('../../viewer/dist', import.meta.url)),
     consoleDist: source.CONSOLE_DIST ?? fileURLToPath(new URL('../../console/dist', import.meta.url)),
     landingDist: source.LANDING_DIST ?? fileURLToPath(new URL('../../landing/dist', import.meta.url)),

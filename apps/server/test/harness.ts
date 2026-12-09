@@ -39,7 +39,7 @@ export async function setup() {
   const deps: Deps = {
     db,
     env: {
-      domain: 'tree.test', secret: 'x'.repeat(32), mediaDir: join(root, 'media'), viewerDist, https: false, trustProxy: true,
+      domain: 'tree.test', secret: 'x'.repeat(32), mediaDir: join(root, 'media'), backupDir: join(root, 'backup'), viewerDist, https: false, trustProxy: true,
       consoleDist, landingDist, buyUrl: 'https://shop.example/item?id=1&a=2',
     },
     limiters: createLimiters(() => clock),

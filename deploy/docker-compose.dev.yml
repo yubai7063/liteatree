@@ -1,4 +1,4 @@
-# Local PostgreSQL for `pnpm dev:server`. Production compose arrives in P4.
+# Local PostgreSQL for `pnpm dev:server`. Production: deploy/docker-compose.yml.
 services:
   postgres:
     image: postgres:17-alpine

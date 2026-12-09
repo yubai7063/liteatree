@@ -26,9 +26,9 @@
 | 领域 | 决策 |
 |---|---|
 | 运营周期 | 12/15 上线 V1，之后持续追加功能；12/28 起提醒停服；服务器撑到 2027 年 2 月底，到期执行销毁脚本 |
-| 服务器 | 香港机房（不经过阿里云/腾讯云），从小配置起步，按需升级；全部数据存本地磁盘 |
-| 域名 / DNS | 在 NameSilo 注册通用后缀域名（如 `.site`，不用 `.top`）；NS 改到 Cloudflare，**只做 DNS 解析，不开代理**。域名尚未购买，代码里一律读环境变量 `APP_DOMAIN`，不写死（设计稿里的 `christmastree.site` 只是占位）；本地开发用 `APP_DOMAIN=localhost`，子域名走 `*.localhost` |
-| 证书 | Caddy 通过 Cloudflare DNS API 做 DNS-01 验证，自动签发 `*.{域名}` 泛域名证书 |
+| 服务器 | 香港机房（不经过阿里云/腾讯云），从小配置起步，按需升级；全部数据存本地磁盘。和其他服务共用一台机器（`flowpier`，4 核 / 4GB），80/443 由已有的 Nginx Proxy Manager 占用（2026-12-09 确认） |
+| 域名 / DNS | 在 NameSilo 注册通用后缀域名（如 `.site`，不用 `.top`）；NS 改到 Cloudflare，**只做 DNS 解析，不开代理**。域名为 `liteatree.shop`（2026-12-09 确定），代码里一律读环境变量 `APP_DOMAIN`，不写死（设计稿里的 `christmastree.site` 只是占位）；本地开发用 `APP_DOMAIN=localhost`，子域名走 `*.localhost` |
+| 入口 / 证书 | 服务器上已有的 Nginx Proxy Manager 负责 443 和证书（2026-12-09 确认，取代原定的 Caddy）：一个 Proxy Host 包含 `{域名}`、`www.{域名}`、`*.{域名}`，转发到 `liteatree-app:8787`；通过 Cloudflare DNS API 做 DNS-01 验证，签发泛域名证书。我们的容器不对外开端口。配置步骤见 `deploy/README.md` |
 | 技术栈 | TypeScript 全栈：Hono（Node）+ React/Vite + PostgreSQL；Docker Compose 部署 |
 | 语言 | 只做简体中文，代码预留 i18n 结构 |
 | 身份 | 邀请制 secret-token，永久有效（到停服为止），就是登录凭证，可自助重置并保留历史 |
@@ -47,7 +47,7 @@
   *.{域名}        ─┘
                      │
               ┌──────▼──────────────── 香港服务器（Docker Compose）───────┐
-              │ Caddy  :443  泛域名证书（DNS-01 / Cloudflare）             │
+              │ Nginx Proxy Manager :443（已有，共用）泛域名证书（DNS-01）    │
               │   │                                                     │
               │   ▼                                                     │
               │ app（Node + Hono）                                       │
@@ -112,7 +112,7 @@
 - 所有 API 都从 session 取 `user_id`，不接受客户端传入的归属字段。
 - 媒体存在 `/data/media/u/{userId}/` 下，资源 ID 用随机 UUID；读取时校验资源属于这个站点。
 - 用户配置只作为数据渲染：文本全部转义，不允许 HTML 或 JS；上传文件类型白名单，禁止 SVG。
-- 查看页设置严格的 CSP。
+- 所有页面都带 CSP（`apps/server/src/security.ts`）：资源只允许同源，内联脚本只按 sha256 哈希放行（查看页注入的 `window.__TREE__`、状态页的星空脚本），另允许 `wasm-unsafe-eval`（手势控制的 MediaPipe）；`frame-ancestors 'self'`。
 
 ### 4.5 运营后台
 - 入口 `admin.{域名}/ops`，用独立的超级管理员账号登录，需要 **TOTP 二次验证**。
@@ -256,7 +256,7 @@ my-christmas-tree/
 1. 运营后台设置停服日期（预计 2027 年 2 月底）。
 2. **12/28 起**，控制台显示停服横幅：「本服务将于 X 月 X 日关闭，请及时导出」。查看页不显示。
 3. 停服前 7 天关闭新 token 的激活。
-4. 停服日执行 `scripts/destroy.sh`：停止服务 → 删除数据库卷和 `/data` → 覆盖磁盘空闲空间。
+4. 停服日执行 `deploy/destroy.sh`：停止服务 → 用 `shred` 覆盖后删除数据库、媒体、备份和密钥。服务器与其他服务共用，所以不再写满磁盘覆盖空闲空间（2026-12-09 调整）；Nginx Proxy Manager 配置、服务商快照和 DNS 记录手动删除。
 
 服务说明（激活时必须勾选同意）：数据存放在香港服务器；服务预计 2 月底关闭，关闭后全部数据会被销毁，请提前导出；禁止上传违法内容，违规页面会被下线；token 请妥善保管。
 
@@ -295,7 +295,7 @@ apps/viewer         查看页入口（读取 window.__TREE__）；也用于构�
 apps/landing        首页展示页
 apps/console        用户控制台 + /ops 运营后台
 apps/server         Hono API、Host 路由、媒体服务、导出、定时任务
-deploy/             docker-compose.yml、Caddyfile、destroy.sh、backup cron
+deploy/             docker-compose.yml、部署和销毁脚本、每日备份、部署手册 README.md（Dockerfile 在仓库根目录）
 docs/               设计文档
 ```
 
@@ -311,7 +311,7 @@ docs/               设计文档
 | P1 | 12/10–12/11 | 参数化 + 4 套主题预设 + 插拔式天空和地形 + 预览模式（postMessage）；同时画 `design/mockups/auth.html`（登录、激活四步、token 重置、运营登录 + TOTP）和 `viewer-states.html`（访问密码页、不存在 / 未发布 / 已下线、开场页），查看页状态页不带品牌 | 切换配置能得到 4 套明显不同的场景；两份新设计稿经用户确认 |
 | P2 | 12/11–12/13 | 服务端：数据库、token 登录和激活、子域名（激活时选定）、媒体上传和配额、草稿与发布、Host 路由注入配置、访问密码。开工前在本文补一节 API 路由清单 | 激活后能编辑、发布，并通过子域名访问 |
 | P3 | 12/12–12/14 | 用户控制台、运营后台（概览、token、站点）、首页；查看页的全屏看照片界面（先画设计稿；点开才加载大图，§9，2026-12-09 从 P2 挪来） | 完整走通「购买 → 激活 → 定制 → 分享」 |
-| P4 | 12/14–12/15 | 部署：Caddy 泛域名证书、备份、限流、CSP、上线检查 | 正式开卖 |
+| P4 | 12/14–12/15 | 部署：Docker 镜像和 Compose、Nginx Proxy Manager 泛域名证书、备份、限流、CSP、上线检查（`deploy/README.md`） | 正式开卖 |
 | P5 | 12/16–12/22 | 导出离线包（§11，必须在 12/28 停服提醒前上线） | 导出的 zip 双击能离线打开 |
 | 之后 | 12/16 起 | 运营后台「系统」页（停服日期、关闭激活、敏感词编辑；上线时先用 CLI / 配置文件代替）、访问统计、手势控制按钮、子域名改名（3 次上限 + 30 天冷却）、可交互物件（情书彩蛋等） | 持续发布 |
 | 停服 | 12/28 起提醒，约 2/28 | 停服横幅 → 关闭激活 → 销毁 | 数据全部清除 |

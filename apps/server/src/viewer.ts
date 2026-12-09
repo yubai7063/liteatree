@@ -9,7 +9,8 @@ import type { Deps } from './deps'
 import { clientIp, escapeHtml, fail, hostname } from './http'
 import { serveDistFile } from './static'
 import { findAsset, serveAsset } from './media'
-import { downPage, draftPage, missingPage, passwordPage } from './pages'
+import { downPage, draftPage, missingPage, PAGE_CSP, passwordPage } from './pages'
+import { contentSecurityPolicy, scriptHash } from './security'
 import type { PublicSite } from './sites'
 
 type ViewerEnv = { Variables: { sub: string } }
@@ -24,16 +25,21 @@ export async function viewerStatic(c: Context, viewerDist: string) {
   return (await serveDistFile(c, viewerDist, c.req.path.slice('/_v/'.length))) ?? fail(404, 'not_found')
 }
 
-/** Inlines the published config (§3.2). JSON is escaped so text can't close the script tag. */
-export function injectTree(html: string, config: TreeConfig) {
+/** The inline script carrying the published config (§3.2). JSON is escaped so text can't close the script tag. */
+export function treeScript(config: TreeConfig) {
   const json = JSON.stringify(config).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  return `window.__TREE__=${json}`
+}
+
+/** Inlines the published config, title and OG tags into the viewer's index.html. */
+export function injectTree(html: string, config: TreeConfig, script = treeScript(config)) {
   const title = escapeHtml(config.text.pageTitle || 'Merry Christmas')
   const description = escapeHtml(config.text.message)
   const head = `<title>${title}</title>
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta name="description" content="${description}" />
-    <script>window.__TREE__=${json}</script>`
+    <script>${script}</script>`
   return html.replace(/<title>[\s\S]*?<\/title>/, () => head)
 }
 
@@ -55,19 +61,24 @@ export function viewerRoutes(deps: Deps) {
   app.get('/', async c => {
     const sub = c.get('sub')
     const site = await deps.cache.get(sub)
-    if (!site) return c.html(missingPage(`${sub}.${env.domain}`), 404)
-    if (site.status === 'taken_down') return c.html(downPage(), 410)
-    if (!site.config) return c.html(draftPage(), 404)
-    if (!unlocked(c, site)) return c.html(passwordPage('ask'), 401, { 'cache-control': 'no-store' })
+    const csp = { 'content-security-policy': PAGE_CSP }
+    if (!site) return c.html(missingPage(`${sub}.${env.domain}`), 404, csp)
+    if (site.status === 'taken_down') return c.html(downPage(), 410, csp)
+    if (!site.config) return c.html(draftPage(), 404, csp)
+    if (!unlocked(c, site)) return c.html(passwordPage('ask'), 401, { ...csp, 'cache-control': 'no-store' })
     const html = await readFile(join(env.viewerDist, 'index.html'), 'utf8')
-    return c.html(injectTree(html, site.config), 200, { 'cache-control': 'no-store' })
+    const script = treeScript(site.config)
+    return c.html(injectTree(html, site.config, script), 200, {
+      'cache-control': 'no-store',
+      'content-security-policy': contentSecurityPolicy([scriptHash(script)]),
+    })
   })
 
   app.post('/_/unlock', async c => {
     const sub = c.get('sub')
     const site = await deps.cache.get(sub)
     if (!site?.passwordHash) return c.redirect('/', 303)
-    const headers = { 'cache-control': 'no-store' }
+    const headers = { 'cache-control': 'no-store', 'content-security-policy': PAGE_CSP }
     if (!deps.limiters.unlock.hit(clientIp(c, env.trustProxy) + '|' + sub)) return c.html(passwordPage('limit'), 429, headers)
     const form = await c.req.parseBody().catch(() => ({} as Record<string, unknown>))
     const password = typeof form.password === 'string' ? form.password : ''

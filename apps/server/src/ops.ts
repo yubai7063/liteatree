@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, statfs } from 'node:fs/promises'
+import { mkdir, readdir, stat, statfs } from 'node:fs/promises'
+import { join } from 'node:path'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { verify as verifyPassword } from '@node-rs/argon2'
@@ -27,6 +28,14 @@ export const totpFor = (secret: string, label = 'ops') =>
   new OTPAuth.TOTP({ issuer: '点亮一棵树', label, secret: OTPAuth.Secret.fromBase32(secret), algorithm: 'SHA1', digits: 6, period: 30 })
 
 /** ILIKE pattern that matches q literally anywhere. */
+/** Time of the newest finished dump (deploy/backup.sh writes tree-*.dump atomically). */
+export async function lastBackup(dir: string): Promise<string | null> {
+  const names = (await readdir(dir).catch(() => [] as string[])).filter(n => /^tree-.+\.dump$/.test(n))
+  const times = await Promise.all(names.map(n => stat(join(dir, n)).then(s => s.mtimeMs, () => 0)))
+  const newest = Math.max(0, ...times)
+  return newest ? new Date(newest).toISOString() : null
+}
+
 const contains = (q: string) => '%' + q.replace(/[\\%_]/g, ch => '\\' + ch) + '%'
 
 const offsetOf = (c: Context) => {
@@ -127,8 +136,8 @@ export function opsRoutes(deps: Deps) {
       activatedToday,
       mediaBytes: bytes,
       disk: await diskUsage(env.mediaDir),
-      // Backups arrive in P4 (§15); until then the console says 「尚未配置」.
-      lastBackup: null,
+      // Null until the backup container has written its first dump; the console then says 「尚未配置」.
+      lastBackup: await lastBackup(env.backupDir),
       activationOpen: activationOpen(settings, now),
       shutdownAt: settings.shutdownAt,
       events: events.map(e => ({ at: e.at, kind: e.kind, subdomain: e.subdomain, orderNo: e.order_no })),

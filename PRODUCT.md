@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-TypeScript 全栈：React + Vite（首页、用户控制台、运营后台、查看页）、Three.js（3D 圣诞树渲染器，改造自 aurora-noel，MIT）、Hono on Node（服务端）、PostgreSQL；Docker Compose 部署在香港服务器，Caddy 签发泛域名证书。详见 `docs/ARCHITECTURE.md`。
+TypeScript 全栈：React + Vite（首页、用户控制台、运营后台、查看页）、Three.js（3D 圣诞树渲染器，改造自 aurora-noel，MIT）、Hono on Node（服务端）、PostgreSQL；Docker Compose 部署在香港服务器，由服务器上已有的 Nginx Proxy Manager 签发泛域名证书并转发请求。详见 `docs/ARCHITECTURE.md`。
 
 ## Users
 
