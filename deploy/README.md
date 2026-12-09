@@ -1,12 +1,12 @@
 # 部署手册
 
-生产环境跑在香港服务器 `flowpier`（`~/.ssh/config` 里的别名）上，域名 `liteatree.shop`。设计见 `docs/ARCHITECTURE.md` §2、§3。
+生产环境跑在香港服务器 `flowpier`（`~/.ssh/config` 里的别名）上，域名 `liteatree.site`。设计见 `docs/ARCHITECTURE.md` §2、§3。
 
 ## 拓扑
 
 ```
 访客 ──443──▶ Nginx Proxy Manager（服务器上已有的容器 flowpier-nginx-1，另一个项目在用，管 80/443 和证书）
-                 │  liteatree.shop、www.、*.liteatree.shop
+                 │  liteatree.site、www.、*.liteatree.site
                  ▼  Docker 网络 flowpier_default
               liteatree-app:8787（Node + Hono，按 Host 分流）
                  │  Docker 网络 liteatree_internal
@@ -36,7 +36,7 @@
 ssh flowpier
 mkdir -p /srv/liteatree && cd /srv/liteatree
 cat > .env <<EOF
-APP_DOMAIN=liteatree.shop
+APP_DOMAIN=liteatree.site
 APP_SECRET=$(openssl rand -base64 48)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 BUY_URL=
@@ -60,10 +60,10 @@ deploy/deploy.sh
 
 ### 3. DNS（Cloudflare）
 
-1. 在 NameSilo 把 `liteatree.shop` 的 NS 改成 Cloudflare 分配的两个地址。
-2. 在 Cloudflare 添加三条 A 记录，都指向 `69.8.134.133`，**代理状态都选「仅 DNS」（灰色云朵）**：`@`、`www`、`*`。`admin.liteatree.shop` 由 `*` 覆盖。
+1. 域名在 Cloudflare Registrar 购买，NS 已经是 Cloudflare，不用改。
+2. 在 Cloudflare 添加三条 A 记录，都指向 `69.8.134.133`，**代理状态都选「仅 DNS」（灰色云朵）**：`@`、`www`、`*`。`admin.liteatree.site` 由 `*` 覆盖。
 3. 不要加 AAAA 记录：服务器的 IPv6 入口经过 docker-proxy 转发，服务端看到的访客 IP 会变成网关地址，限流会把所有 IPv6 访客算成同一个人。
-4. 在 Cloudflare「我的个人资料 → API 令牌」创建一个令牌，权限为「区域 → DNS → 编辑」，区域资源只选 `liteatree.shop`。下一步要用。
+4. 在 Cloudflare「我的个人资料 → API 令牌」创建一个令牌，权限为「区域 → DNS → 编辑」，区域资源只选 `liteatree.site`。下一步要用。
 
 ### 4. Nginx Proxy Manager
 
@@ -76,16 +76,16 @@ ssh -N -L 8181:127.0.0.1:81 flowpier
 **Hosts → Proxy Hosts → Add Proxy Host**
 
 - Details
-  - Domain Names：`liteatree.shop`、`www.liteatree.shop`、`*.liteatree.shop`
+  - Domain Names：`liteatree.site`、`www.liteatree.site`、`*.liteatree.site`
   - Scheme：`http`，Forward Hostname / IP：`liteatree-app`，Forward Port：`8787`
   - Cache Assets：**关**（服务端自己设置缓存头，`/media` 里有带访问密码的私有文件）
   - Block Common Exploits：开
   - Websockets Support：关
 - SSL
-  - SSL Certificate：Request a new SSL Certificate
+  - SSL Certificate：下拉框里选 Request a new Certificate（2.16 版没有单独的申请证书页面；已有的 Host 从列表右侧 ⋮ → Edit → SSL 进入）
   - Force SSL：开，HTTP/2 Support：开
   - HSTS：**关**（服务端已经发送 HSTS 头，这里再开会重复）
-  - Use a DNS Challenge：开，DNS Provider：Cloudflare，Credentials File Content 填 `dns_cloudflare_api_token = <上一步的令牌>`
+  - Use a DNS Challenge：开，DNS Provider：Cloudflare，Credentials File Content 里把示例令牌换成真实令牌：`dns_cloudflare_api_token=<上一步的令牌>`
   - 同意 Let's Encrypt 条款后保存。签发证书需要一两分钟。
 
 已经核对过的默认值：上传大小上限 2000MB（单首音乐最多 20MB）；转发时保留原始 Host，并在 `X-Forwarded-For` 末尾追加访客 IP（服务端开启 `TRUST_PROXY=1` 后取最后一项）。
@@ -100,13 +100,13 @@ liteatree exec -T app tsx src/cli/settings.ts --words /dev/stdin < words.txt   #
 liteatree exec -T app tsx src/cli/tokens.ts --count 20 --batch "首批" > tokens.csv
 ```
 
-`tokens.csv` 拿到本机后删除服务器上的副本。token 也可以在运营后台 `https://admin.liteatree.shop/ops` 生成。
+`tokens.csv` 拿到本机后删除服务器上的副本。token 也可以在运营后台 `https://admin.liteatree.site/ops` 生成。
 
 ### 6. 上线检查
 
-- [ ] `https://liteatree.shop` 显示首页，证书有效；`http://` 会跳转到 `https://`
-- [ ] `https://admin.liteatree.shop` 用新 token 走完激活四步，能编辑、上传照片和音乐、发布
-- [ ] `https://{子域名}.liteatree.shop` 打开已发布的页面；设置访问密码后需要输入密码
+- [ ] `https://liteatree.site` 显示首页，证书有效；`http://` 会跳转到 `https://`
+- [ ] `https://admin.liteatree.site` 用新 token 走完激活四步，能编辑、上传照片和音乐、发布
+- [ ] `https://{子域名}.liteatree.site` 打开已发布的页面；设置访问密码后需要输入密码
 - [ ] 不存在的子域名显示「这里还没有圣诞树」
 - [ ] 运营后台能登录（TOTP），概览里的「最近备份」有时间（每天 04:00 后出现；首次部署时如果已过 04:00 会立即备份一次）
 - [ ] 用大陆网络（手机流量 + 微信内打开）访问一次查看页
@@ -150,6 +150,6 @@ bash /srv/liteatree/src/deploy/destroy.sh
 
 脚本之外还要手动做：
 
-1. Nginx Proxy Manager 里删除 `liteatree.shop` 的 Proxy Host 和证书
+1. Nginx Proxy Manager 里删除 `liteatree.site` 的 Proxy Host 和证书
 2. 删除服务商后台里停服前的快照（快照里有用户数据）
 3. 删除 Cloudflare 里的 DNS 记录和 API 令牌

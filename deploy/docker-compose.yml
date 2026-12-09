@@ -1,7 +1,7 @@
 # Production stack (deploy/README.md). Run through the `liteatree` wrapper that deploy/server-up.sh installs:
 #   docker compose -p liteatree -f /srv/liteatree/src/deploy/docker-compose.yml --env-file /srv/liteatree/.env …
 # TLS and the public ports belong to the server's existing Nginx Proxy Manager, which forwards
-# liteatree.shop, www. and *. to liteatree-app:8787 over the shared Docker network. Nothing here publishes a port.
+# liteatree.site, www. and *. to liteatree-app:8787 over the shared Docker network. Nothing here publishes a port.
 name: liteatree
 
 services:
