@@ -28,7 +28,7 @@
 | 运营周期 | 12/15 上线 V1，之后持续追加功能；12/28 起提醒停服；服务器撑到 2027 年 2 月底，到期执行销毁脚本 |
 | 服务器 | 香港机房（不经过阿里云/腾讯云），从小配置起步，按需升级；全部数据存本地磁盘。和其他服务共用一台机器（`flowpier`，4 核 / 4GB），80/443 由已有的 Nginx Proxy Manager 占用（2026-12-09 确认） |
 | 域名 / DNS | 在 Cloudflare Registrar 注册（2026-12-09，原计划 NameSilo），DNS 由 Cloudflare 托管，**只做 DNS 解析，不开代理**。域名为 `liteatree.site`（2026-12-09 确定），代码里一律读环境变量 `APP_DOMAIN`，不写死（设计稿里的 `christmastree.site` 只是占位）；本地开发用 `APP_DOMAIN=localhost`，子域名走 `*.localhost` |
-| 入口 / 证书 | 服务器上已有的 Nginx Proxy Manager 负责 443 和证书（2026-12-09 确认，取代原定的 Caddy）：一个 Proxy Host 包含 `{域名}`、`www.{域名}`、`*.{域名}`，转发到 `liteatree-app:8787`；通过 Cloudflare DNS API 做 DNS-01 验证，签发泛域名证书。我们的容器不对外开端口。配置步骤见 `deploy/README.md` |
+| 入口 / 证书 | 服务器上已有的 Nginx Proxy Manager 负责 443 和证书（2026-12-09 确认，取代原定的 Caddy）：一个 Proxy Host 包含 `{域名}` 和 `*.{域名}`（`www` 由泛域名覆盖，单独列出会被 Let's Encrypt 拒绝），转发到 `liteatree-app:8787`；通过 Cloudflare DNS API 做 DNS-01 验证，签发泛域名证书。我们的容器不对外开端口。配置步骤见 `deploy/README.md` |
 | 技术栈 | TypeScript 全栈：Hono（Node）+ React/Vite + PostgreSQL；Docker Compose 部署 |
 | 语言 | 只做简体中文，代码预留 i18n 结构 |
 | 身份 | 邀请制 secret-token，永久有效（到停服为止），就是登录凭证，可自助重置并保留历史 |

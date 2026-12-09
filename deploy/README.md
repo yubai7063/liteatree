@@ -76,7 +76,7 @@ ssh -N -L 8181:127.0.0.1:81 flowpier
 **Hosts → Proxy Hosts → Add Proxy Host**
 
 - Details
-  - Domain Names：`liteatree.site`、`www.liteatree.site`、`*.liteatree.site`
+  - Domain Names：`liteatree.site`、`*.liteatree.site`。**不要再加 `www.liteatree.site`**：Let's Encrypt 拒绝在同一张证书里同时申请泛域名和它已覆盖的子域名（报 redundant with a wildcard），`www` 由 `*` 匹配，服务端按首页处理
   - Scheme：`http`，Forward Hostname / IP：`liteatree-app`，Forward Port：`8787`
   - Cache Assets：**关**（服务端自己设置缓存头，`/media` 里有带访问密码的私有文件）
   - Block Common Exploits：开
