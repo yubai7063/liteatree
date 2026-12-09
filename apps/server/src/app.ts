@@ -3,8 +3,10 @@ import { authRoutes, type AdminEnv } from './auth'
 import type { Deps } from './deps'
 import { ApiError, hostname } from './http'
 import { mediaRoutes } from './media'
+import { opsRoutes } from './ops'
 import { activationOpen, readSettings } from './settings'
 import { siteRoutes } from './site'
+import { consoleApp, landingApp } from './static'
 import { viewerRoutes, viewerStatic } from './viewer'
 
 export type HostKind = { kind: 'apex' } | { kind: 'admin' } | { kind: 'site'; sub: string } | null
@@ -53,11 +55,12 @@ function adminApp(deps: Deps) {
   app.route('/', authRoutes(deps))
   app.route('/', siteRoutes(deps))
   app.route('/', mediaRoutes(deps))
+  app.route('/', opsRoutes(deps))
   // Console preview iframe: the viewer build, same-origin with the console (§9).
   app.get('/_v/*', c => viewerStatic(c, deps.env.viewerDist))
   app.all('/api/*', c => c.json({ error: 'not_found' }, 404))
-  // The console SPA arrives in P3.
-  app.get('*', c => c.text('控制台将在 P3 上线', 404))
+  // The console SPA (user console and /ops); unknown paths fall back to index.html (§16.3).
+  app.get('*', c => consoleApp(c, deps.env.consoleDist))
   return app
 }
 
@@ -71,8 +74,7 @@ export function createApp(deps: Deps) {
     const host = classifyHost(hostname(c), deps.env.domain)
     if (host?.kind === 'admin') return admin.fetch(c.req.raw, c.env)
     if (host?.kind === 'site') return viewer.fetch(c.req.raw, c.env)
-    // The landing page arrives in P3.
-    if (host?.kind === 'apex') return c.text('点亮一棵树', 200)
+    if (host?.kind === 'apex') return landingApp(c, deps.env.landingDist, deps.env.buyUrl)
     return c.text('Not found', 404)
   })
   return app

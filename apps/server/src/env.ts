@@ -9,6 +9,12 @@ export interface Env {
   mediaDir: string
   /** apps/viewer build output, built with base /_v/. */
   viewerDist: string
+  /** apps/console build output, served on admin.{domain}. */
+  consoleDist: string
+  /** apps/landing build output, served on {domain}. */
+  landingDist: string
+  /** Where the landing page's 「去购买」 link points. Empty hides the link. */
+  buyUrl: string
   /** Secure cookies and https links. Off for http://*.localhost in dev. */
   https: boolean
   /** Behind Caddy: take the client IP from the last X-Forwarded-For entry. */
@@ -32,6 +38,9 @@ export function readEnv(source = process.env): Env & { databaseUrl: string; port
     port: Number(source.PORT ?? 8787),
     mediaDir: source.MEDIA_DIR ?? (local ? fileURLToPath(new URL('../.data/media', import.meta.url)) : '/data/media'),
     viewerDist: source.VIEWER_DIST ?? fileURLToPath(new URL('../../viewer/dist', import.meta.url)),
+    consoleDist: source.CONSOLE_DIST ?? fileURLToPath(new URL('../../console/dist', import.meta.url)),
+    landingDist: source.LANDING_DIST ?? fileURLToPath(new URL('../../landing/dist', import.meta.url)),
+    buyUrl: source.BUY_URL ?? '',
     https: !local,
     trustProxy: source.TRUST_PROXY === '1',
   }

@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises'
-import { join, normalize } from 'node:path'
+import { join } from 'node:path'
 import { Hono, type Context } from 'hono'
 import { getCookie, setCookie } from 'hono/cookie'
 import { verify as verifyPassword } from '@node-rs/argon2'
 import type { TreeConfig } from '@tree/config'
 import { sign, verify } from './crypto'
 import type { Deps } from './deps'
-import { clientIp, escapeHtml, fail, hostname, sendFile } from './http'
+import { clientIp, escapeHtml, fail, hostname } from './http'
+import { serveDistFile } from './static'
 import { findAsset, serveAsset } from './media'
 import { downPage, draftPage, missingPage, passwordPage } from './pages'
 import type { PublicSite } from './sites'
@@ -20,16 +21,7 @@ interface UnlockClaim { s: string; v: number; exp: number }
 
 /** Serves apps/viewer's build output under /_v/ on both the admin and the {sub} hosts. */
 export async function viewerStatic(c: Context, viewerDist: string) {
-  let rel: string
-  try {
-    rel = normalize(decodeURIComponent(c.req.path.slice('/_v/'.length)) || 'index.html')
-  } catch {
-    return fail(404, 'not_found')
-  }
-  if (rel.startsWith('..') || rel.startsWith('/')) return fail(404, 'not_found')
-  // Hashed bundles never change; everything else (fonts, mediapipe, index.html) revalidates.
-  const cache = rel.startsWith('assets/') ? 'public, max-age=31536000, immutable' : 'public, max-age=3600'
-  return (await sendFile(c, join(viewerDist, rel), { 'cache-control': cache })) ?? fail(404, 'not_found')
+  return (await serveDistFile(c, viewerDist, c.req.path.slice('/_v/'.length))) ?? fail(404, 'not_found')
 }
 
 /** Inlines the published config (§3.2). JSON is escaped so text can't close the script tag. */

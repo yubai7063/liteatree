@@ -34,5 +34,7 @@ export const createLimiters = (now?: () => number) => ({
   subdomain: new RateLimiter([{ limit: 60, ms: MINUTE }], now),
   /** §16.2: access password per IP + subdomain. */
   unlock: new RateLimiter([{ limit: 5, ms: MINUTE }, { limit: 30, ms: HOUR }], now),
+  /** Ops password and TOTP attempts per IP. */
+  ops: new RateLimiter([{ limit: 5, ms: MINUTE }, { limit: 30, ms: HOUR }], now),
 })
 export type Limiters = ReturnType<typeof createLimiters>

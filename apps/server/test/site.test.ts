@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cleanup } from '../src/media'
 import { writeSetting } from '../src/settings'
-import { ADMIN, MP3, photoForm, setup, site, WEBP } from './harness'
+import { ADMIN, JPEG, MP3, photoForm, setup, site } from './harness'
 
 async function draft(b: ReturnType<Awaited<ReturnType<typeof setup>>['browser']>) {
   return (await (await b(ADMIN + '/api/site')).json()) as { draft: any; revision: number }
@@ -149,7 +149,7 @@ describe('media', () => {
     const t = await setup()
     const { b } = await t.activated('alice')
     const photo = await (await b(ADMIN + '/api/media/photo', { method: 'POST', body: photoForm() })).json()
-    expect(photo.bytes).toBe(WEBP().length * 2)
+    expect(photo.bytes).toBe(JPEG().length * 2)
     const audioForm = new FormData()
     audioForm.set('file', new File([MP3()], 'song.mp3'))
     const audio = await (await b(ADMIN + '/api/media/audio', { method: 'POST', body: audioForm })).json()
@@ -188,12 +188,12 @@ describe('media', () => {
     await b(ADMIN + '/api/site/draft', { method: 'PUT', json: { config, revision } })
     await b(ADMIN + '/api/site/publish', { method: 'POST', json: {} })
     const visitor = t.browser()
-    expect((await visitor(site('alice') + `/media/${assetId}/thumb`)).headers.get('content-type')).toBe('image/webp')
+    expect((await visitor(site('alice') + `/media/${assetId}/thumb`)).headers.get('content-type')).toBe('image/jpeg')
     expect((await visitor(site('bob') + `/media/${assetId}/thumb`)).status).toBe(404)
     expect((await visitor(site('alice') + `/media/${assetId}/audio`)).status).toBe(404)
     const part = await visitor(site('alice') + `/media/${assetId}/large`, { headers: { range: 'bytes=0-3' } })
-    expect([part.status, part.headers.get('content-range'), Buffer.from(await part.arrayBuffer()).toString()])
-      .toEqual([206, `bytes 0-3/${WEBP().length}`, 'RIFF'])
+    expect([part.status, part.headers.get('content-range'), Buffer.from(await part.arrayBuffer()).toString('hex')])
+      .toEqual([206, `bytes 0-3/${JPEG().length}`, 'ffd8ffe0'])
   })
 
   it('deletes only unreferenced assets, and cleanup sweeps day-old orphans', async () => {

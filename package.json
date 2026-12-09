@@ -12,7 +12,10 @@
     "dev:server": "pnpm --filter @tree/server dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "dev:console": "pnpm --filter @tree/console dev",
+    "dev:landing": "pnpm --filter @tree/landing dev",
+    "ops:init": "pnpm --filter @tree/server ops:init"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

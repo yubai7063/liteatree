@@ -133,11 +133,12 @@
 
 | 类型 | 规格 |
 |---|---|
-| 照片 | **在浏览器端处理**：纠正方向、去掉 EXIF/GPS，生成**缩略图**（长边 512px，WebP q0.82，用于 3D 相框）和**大图**（长边 2560px，WebP q0.9，用于全屏查看）；不保存原图；最多 100 张，可以排序，每张可加说明 |
+| 照片 | **在浏览器端处理**：纠正方向、去掉 EXIF/GPS，生成**缩略图**（长边 512px，JPEG q0.82，用于 3D 相框）和**大图**（长边 2560px，JPEG q0.85，用于全屏查看）；不保存原图；最多 100 张，可以排序，每张可加说明 |
 | 音乐 | mp3 / m4a，单首不超过 20MB，最多 5 首，组成播放列表 |
 | 视频 | V1 不支持 |
 | 配额 | 每个用户 1GB，按实际存储的字节数计算（缩略图 + 大图 + 音频） |
 
+- 照片统一用 JPEG（2026-12-09 确认）：Safari（包括 iOS 微信）的 canvas 不能编码 WebP，统一用 JPEG 后所有平台走同一条代码，不需要 WASM 编码器；体积比 WebP 大约三成，配额和访客流量都还宽裕。也不直接存原图：原图做 3D 贴图会撑爆手机显存，占满服务器带宽，还会带出 GPS 位置。
 - 服务端只做类型（检查 magic bytes）、大小和配额校验，然后写入磁盘，不做图片计算。
 - 上传采用两步提交：先上传文件，再在配置里引用；没有被引用的孤儿文件 24 小时后由定时任务清理。
 
@@ -382,7 +383,7 @@ docs/               设计文档
 
 | 方法 | 路径 | 说明 | 阶段 |
 |---|---|---|---|
-| POST | `/api/media/photo` | multipart，字段 `thumb` 和 `large`（都是 WebP，由浏览器生成）。用 magic bytes 校验类型；thumb 不超过 1MB，large 不超过 8MB；超出配额 → 413 `quota_exceeded`。返回 `{ assetId, bytes }`；这时资源还没被引用 | P2 |
+| POST | `/api/media/photo` | multipart，字段 `thumb` 和 `large`（都是 JPEG，由浏览器生成）。用 magic bytes 校验类型；thumb 不超过 1MB，large 不超过 8MB；超出配额 → 413 `quota_exceeded`。返回 `{ assetId, bytes }`；这时资源还没被引用 | P2 |
 | POST | `/api/media/audio` | multipart，字段 `file`（mp3/m4a，不超过 20MB）。返回 `{ assetId, bytes }` | P2 |
 | DELETE | `/api/media/{assetId}` | 只能删除草稿和已发布版本都不引用的资源，否则 409 `asset_in_use` | P2 |
 

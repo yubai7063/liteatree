@@ -28,10 +28,20 @@ export async function setup() {
   await writeFile(join(viewerDist, 'index.html'),
     '<!doctype html><html><head><title>Merry Christmas</title><script type="module" src="/_v/assets/main.js"></script></head><body></body></html>')
   await writeFile(join(viewerDist, 'assets', 'main.js'), 'console.log(1)')
+  const consoleDist = join(root, 'console')
+  await mkdir(join(consoleDist, 'assets'), { recursive: true })
+  await writeFile(join(consoleDist, 'index.html'), '<!doctype html><title>控制台</title><div id="root"></div>')
+  await writeFile(join(consoleDist, 'assets', 'app.js'), 'console.log(2)')
+  const landingDist = join(root, 'landing')
+  await mkdir(landingDist, { recursive: true })
+  await writeFile(join(landingDist, 'index.html'), '<!doctype html><meta name="tree:buy" content="" /><title>点亮一棵树</title>')
   let clock = Date.parse('2026-12-20T12:00:00Z')
   const deps: Deps = {
     db,
-    env: { domain: 'tree.test', secret: 'x'.repeat(32), mediaDir: join(root, 'media'), viewerDist, https: false, trustProxy: true },
+    env: {
+      domain: 'tree.test', secret: 'x'.repeat(32), mediaDir: join(root, 'media'), viewerDist, https: false, trustProxy: true,
+      consoleDist, landingDist, buyUrl: 'https://shop.example/item?id=1&a=2',
+    },
     limiters: createLimiters(() => clock),
     cache: new SiteCache(db, 0),
     now: () => new Date(clock),
@@ -90,12 +100,12 @@ export const ADMIN = 'http://admin.tree.test'
 export const site = (sub: string) => `http://${sub}.tree.test`
 
 /** Smallest byte strings that pass the magic-byte checks. */
-export const WEBP = () => new Uint8Array([...Buffer.from('RIFF'), 0, 0, 0, 0, ...Buffer.from('WEBPVP8 '), 1, 2, 3, 4])
+export const JPEG = () => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8])
 export const MP3 = () => new Uint8Array([...Buffer.from('ID3'), 4, 0, 0, 0, 0, 0, 0, ...Array(64).fill(7)])
 
-export function photoForm(thumb = WEBP(), large = WEBP()) {
+export function photoForm(thumb = JPEG(), large = JPEG()) {
   const form = new FormData()
-  form.set('thumb', new File([thumb], 't.webp'))
-  form.set('large', new File([large], 'l.webp'))
+  form.set('thumb', new File([thumb], 't.jpg'))
+  form.set('large', new File([large], 'l.jpg'))
   return form
 }

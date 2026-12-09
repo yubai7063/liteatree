@@ -10,14 +10,14 @@ import { fail, sendFile } from './http'
 import { QUOTA_BYTES } from './site'
 import { refreshReferenced } from './sites'
 
-// ARCHITECTURE §6. Photos arrive already resized to WebP by the browser; the server checks bytes, never pixels.
+// ARCHITECTURE §6. Photos arrive already resized to JPEG by the browser (Safari cannot encode WebP); the server checks bytes, never pixels.
 const MB = 1024 ** 2
 const LIMITS = { thumb: 1 * MB, large: 8 * MB, audio: 20 * MB }
 
 export type MediaSize = 'thumb' | 'large' | 'audio'
 type Paths = Partial<Record<MediaSize, string>>
 
-const isWebp = (b: Uint8Array) => ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 12) === 'WEBP'
+const isJpeg = (b: Uint8Array) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
 /** mp3: an ID3 tag or an MPEG audio frame sync. m4a: an ISO media `ftyp` box with an audio brand. */
 function audioType(b: Uint8Array): 'mp3' | 'm4a' | null {
   if (ascii(b, 0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0)) return 'mp3'
@@ -36,9 +36,9 @@ export function mediaRoutes(deps: Deps) {
     async c => {
       const form = await formFiles(c, ['thumb', 'large'])
       const thumb = form.thumb!, large = form.large!
-      if (!isWebp(thumb) || !isWebp(large)) return fail(415, 'unsupported_type')
+      if (!isJpeg(thumb) || !isJpeg(large)) return fail(415, 'unsupported_type')
       if (thumb.length > LIMITS.thumb || large.length > LIMITS.large) return fail(413, 'file_too_large')
-      return c.json(await store(c.get('userId'), 'photo', { thumb: ['webp', thumb], large: ['webp', large] }))
+      return c.json(await store(c.get('userId'), 'photo', { thumb: ['jpg', thumb], large: ['jpg', large] }))
     })
 
   app.post('/api/media/audio', requireUser(deps), bodyLimit({ maxSize: LIMITS.audio + MB, ...tooLarge }), async c => {

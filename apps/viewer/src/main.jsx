@@ -107,6 +107,9 @@ function App({ config }) {
   const [error,setError]=useState(false)
   const [trackIndex,setTrackIndex]=useState(0)
   const view=useRef(null), world=useRef(null), hand=useRef(emptyHand), level=useRef(0)
+  // The scene module loads asynchronously; a config that arrives meanwhile (preview postMessage) must not be lost.
+  const latestConfig=useRef(config)
+  latestConfig.current=config
   const sound=useSound(level)
   const track=tracks[trackIndex]
 
@@ -117,7 +120,7 @@ function App({ config }) {
     let cancelled=false
     loadScene().then(({createWorld})=>{
       if(cancelled)return
-      world.current=createWorld(view.current,config,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,resolveAsset:mediaUrl})
+      world.current=createWorld(view.current,latestConfig.current,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,resolveAsset:mediaUrl})
       world.current.setMode(mode)
     }).catch(error=>{
       if(cancelled)return
@@ -216,7 +219,8 @@ function Root() {
     loadConfig().then(raw=>{
       const result=safeResolveConfig(raw)
       if(!result.ok)console.warn('TreeConfig invalid, falling back to defaults')
-      setConfig(result.config)
+      // In preview, a config from the console may already be here; keep it.
+      setConfig(current=>preview&&current?current:result.config)
     })
   },[])
   return config?<App config={config}/>:null

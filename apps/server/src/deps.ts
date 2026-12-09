@@ -11,7 +11,9 @@ export interface Deps {
   now: () => Date
 }
 
-export type EventKind = 'activate' | 'publish' | 'reset_token' | 'sensitive_block'
+export type EventKind =
+  | 'activate' | 'publish' | 'reset_token' | 'sensitive_block'
+  | 'takedown' | 'restore' | 'ban' | 'reissue' | 'revoke' | 'tokens_batch'
 
 /** Feeds the ops overview's recent-activity list (ARCHITECTURE §16.5). */
 export async function logEvent(
