@@ -206,7 +206,7 @@ TreeConfig {
 
 ## 10. 前端应用
 
-> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；三个页面的设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`，用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
+> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`；2026-12-09 补充 `auth.html`：登录、激活、token 重置、运营登录，`viewer-states.html`：查看页的访问密码、不存在、未发布、已下线和开场页；用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
 
 ### 10.1 首页展示页（`apps/landing`）
 - 全屏的 3D 示例圣诞树作为背景，加上标语、功能亮点和「进入控制台」按钮。

@@ -11,11 +11,11 @@ All decisions below were approved by the user. Treat them as binding; raise a co
 - `docs/ARCHITECTURE.md`: the system design. Read the matching section before building any part of it: routing, auth/token, quotas, password protection, `TreeConfig` schema, renderer refactor, export bundle, shutdown flow, DB schema, repo layout, milestones (P0–P4).
 - `PRODUCT.md`: users, scope and constraints.
 - `DESIGN.md` + `.impeccable/design.json`: the visual design system (tokens, components, rules). UI work follows them.
-- `design/mockups/`: the approved mockups (`landing.html`, `console.html`, `ops.html`), plus shared `assets/tokens.css`. Implementations match these.
+- `design/mockups/`: the approved mockups (`landing.html`, `console.html`, `ops.html`, `auth.html` for login/activation/token reset/ops login, `viewer-states.html` for the viewer's password, not-found, unpublished, taken-down and intro screens), plus shared `assets/tokens.css`. Implementations match these. `auth.html` and `viewer-states.html` switch screens with the dashed "设计稿" bar or `?view=name[:state]` (over HTTP); that bar is mockup-only.
 
 ## State
 
-P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). Still open in P1: the `design/mockups/auth.html` and `viewer-states.html` mockups.
+P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). P1 is done; next is **P2** (start by adding the API route list to ARCHITECTURE).
 
 ## Commands
 
