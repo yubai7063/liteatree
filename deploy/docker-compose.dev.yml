@@ -1,0 +1,12 @@
+# Local PostgreSQL for `pnpm dev:server`. Production compose arrives in P4.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: tree
+      POSTGRES_PASSWORD: tree
+      POSTGRES_DB: tree
+    ports: ['127.0.0.1:5433:5432']
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:

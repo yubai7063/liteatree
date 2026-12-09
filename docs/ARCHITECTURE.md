@@ -305,7 +305,7 @@ docs/               设计文档
 | P0 | 12/09 | 搭建 monorepo，导入 aurora-noel，写 TreeConfig schema，渲染器改为由配置驱动 | 用一份 JSON 渲染出和原版一样的效果 |
 | P1 | 12/10–12/11 | 参数化 + 4 套主题预设 + 插拔式天空和地形 + 预览模式（postMessage）；同时画 `design/mockups/auth.html`（登录、激活四步、token 重置、运营登录 + TOTP）和 `viewer-states.html`（访问密码页、不存在 / 未发布 / 已下线、开场页），查看页状态页不带品牌 | 切换配置能得到 4 套明显不同的场景；两份新设计稿经用户确认 |
 | P2 | 12/11–12/13 | 服务端：数据库、token 登录和激活、子域名（激活时选定）、媒体上传和配额、草稿与发布、Host 路由注入配置、访问密码。开工前在本文补一节 API 路由清单 | 激活后能编辑、发布，并通过子域名访问 |
-| P3 | 12/12–12/14 | 用户控制台、运营后台（概览、token、站点）、首页 | 完整走通「购买 → 激活 → 定制 → 分享」 |
+| P3 | 12/12–12/14 | 用户控制台、运营后台（概览、token、站点）、首页；查看页的全屏看照片界面（先画设计稿；点开才加载大图，§9，2026-12-09 从 P2 挪来） | 完整走通「购买 → 激活 → 定制 → 分享」 |
 | P4 | 12/14–12/15 | 部署：Caddy 泛域名证书、备份、限流、CSP、上线检查 | 正式开卖 |
 | P5 | 12/16–12/22 | 导出离线包（§11，必须在 12/28 停服提醒前上线） | 导出的 zip 双击能离线打开 |
 | 之后 | 12/16 起 | 运营后台「系统」页（停服日期、关闭激活、敏感词编辑；上线时先用 CLI / 配置文件代替）、访问统计、手势控制按钮、子域名改名（3 次上限 + 30 天冷却）、可交互物件（情书彩蛋等） | 持续发布 |
@@ -360,7 +360,7 @@ docs/               设计文档
 |---|---|---|---|
 | POST | `/api/auth/login` | `{ token }`。token 状态为 `active` → 创建 session，返回 `{ state: 'ready' }`；为 `unused` → 设置**激活 cookie**（30 分钟有效，只记录 token_id），返回 `{ state: 'activate' }`；token 不存在 → 401 `token_invalid`；已吊销 → 401 `token_revoked`；未激活且激活已关闭 → 403 `activation_closed`；超过限流 → 429 `rate_limited` | P2 |
 | GET | `/api/subdomains/{name}` | 实时检查：`{ available: true }`，或 `{ available: false, reason: 'format' \| 'reserved' \| 'taken' \| 'blocked' }`（blocked 表示命中敏感词或在冷却期内）。需要 session 或激活 cookie 才能调用；按 IP 每分钟 60 次 | P2 |
-| POST | `/api/activate` | `{ orderNo, subdomain, agreed: true }`，需要激活 cookie。在一个事务里完成：创建 user、绑定 token（改为 active）、用「极光雪山」默认配置建站点草稿。成功后清掉激活 cookie，设置 session，返回 `{ state: 'ready' }`。子域名被抢先占用 → 409 `subdomain_taken`；激活 cookie 过期 → 401 `activation_expired` | P2 |
+| POST | `/api/activate` | `{ orderNo, subdomain, agreed: true }`，需要激活 cookie。在一个事务里完成：创建 user、绑定 token（改为 active）、用「极光雪山」默认配置建站点草稿。成功后清掉激活 cookie，设置 session，返回 `{ state: 'ready' }`。子域名不可用 → 409 `subdomain_unavailable`，附 `reason`（同实时检查；被别人抢先占用时为 `taken`）；订单号为空 → 400 `invalid_order_no`；未勾选同意 → 400 `not_agreed`；激活 cookie 过期 → 401 `activation_expired` | P2 |
 | POST | `/api/auth/logout` | 删除当前 session | P2 |
 | POST | `/api/auth/reset-token` | 生成新 token，旧 token 改为 `revoked` 并记录 `replaced_by`；**同时注销这个用户的其他 session**，当前 session 保留。返回 `{ token }`（明文只返回这一次） | P2 |
 
@@ -410,10 +410,10 @@ docs/               设计文档
 
 | 命令 | 说明 |
 |---|---|
-| `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名和密码，生成新的 TOTP 密钥并在终端显示二维码。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致 |
-| `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个） |
+| `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名和密码，生成新的 TOTP 密钥并在终端显示二维码。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致。**P3** 随运营登录一起做 |
+| `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个）：`--shutdown 2027-02-28 --notice-from 2026-12-28 --activation on\|off --words words.txt`，不带参数时显示当前值 |
 | `pnpm ops:tokens --count N --batch "备注"` | 运营后台上线之前用它批量生成 token，输出 CSV |
-| `pnpm db:migrate` | 执行数据库迁移 |
+| `pnpm db:migrate` | 执行数据库迁移（服务启动时也会自动执行） |
 
 ### 16.5 对 §13 数据模型的补充
 
@@ -421,6 +421,7 @@ docs/               设计文档
 - `assets.site_id`：省略，一个用户只有一个站点，用 `user_id` 即可。`referenced` 改为在保存草稿或发布时重新计算。
 - 新增 `events(id, at, kind, user_id null, site_id null, detail jsonb)`：激活、发布、重置 token、敏感词拦截、下线等事件，供运营概览的「最近动态」使用。P2 就开始写入。
 - 激活过程不需要新表：激活 cookie 本身就是签名的 `{ tokenId, exp }`。
+- 实现：`apps/server/migrations/001_init.sql`。
 
 ### 16.6 敏感词策略（2026-12-09 确认）
 

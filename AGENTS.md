@@ -15,7 +15,7 @@ All decisions below were approved by the user. Treat them as binding; raise a co
 
 ## State
 
-P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). P1 is done; next is **P2**, the server. Its API route list is ARCHITECTURE §16 (approved 2026-12-09), including the sensitive-word policy: block on hit, no review queue.
+P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). P1 is done. **P2** (the server, `apps/server`) is built against the API route list in ARCHITECTURE §16 (approved 2026-12-09; sensitive words block on hit, no review queue). Next is **P3**: console, ops console (with `pnpm ops:init` and the `/api/ops/*` routes), landing, and the viewer's full-screen photo view (mockup first; loads `large` only when opened).
 
 ## Commands
 
@@ -23,6 +23,8 @@ P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zo
 - `pnpm test` (vitest), `pnpm typecheck`, `pnpm build`.
 - `pnpm dev:viewer` → http://127.0.0.1:5173/. Without `window.__TREE__` the viewer loads `apps/viewer/public/fixtures/{name}.json` via `?fixture=name` (default `default`). Add `?lite` for the low-end path.
 - Fixtures exist for each theme (`?fixture=starry-night` …). `?preview` skips the intro, as in the console iframe; `/dev/preview.html` is a dev-only harness that drives it with `postMessage`.
+- Server: Docker must be running. `pnpm dev:db` starts PostgreSQL on 127.0.0.1:5433 (`deploy/docker-compose.dev.yml`); copy `apps/server/.env.example` to `.env`; `pnpm build` so `apps/viewer/dist` exists; `pnpm dev:server` → http://admin.localhost:8787 (API, `/_v/?preview`) and http://{sub}.localhost:8787 (viewer). Migrations run at startup. Tokens: `pnpm --filter @tree/server ops:tokens --count 3 --batch dev`; settings: `ops:settings` (ARCHITECTURE §16.4).
+- Server tests run on PGlite (in-process Postgres), no Docker needed. The viewer build uses `base: '/_v/'`; `pnpm dev:viewer` still serves at `/`.
 - Workspace packages are consumed as source (`exports` point at `src/`); there is no per-package build step.
 
 ## Conventions

@@ -6,3 +6,4 @@ dist/
 .env.*
 !.env.example
 apps/viewer/public/mediapipe/
+apps/server/.data/

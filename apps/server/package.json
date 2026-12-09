@@ -1,0 +1,30 @@
+{
+  "name": "@tree/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "db:migrate": "tsx --env-file-if-exists=.env src/cli/migrate.ts",
+    "ops:tokens": "tsx --env-file-if-exists=.env src/cli/tokens.ts",
+    "ops:settings": "tsx --env-file-if-exists=.env src/cli/settings.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@node-rs/argon2": "^2.2.2",
+    "@tree/config": "workspace:*",
+    "hono": "^5.0.0",
+    "pg": "^8.23.1",
+    "tsx": "^4.23.15",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "vitest": "^2.1.8"
+  }
+}
