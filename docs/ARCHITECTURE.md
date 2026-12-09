@@ -310,3 +310,118 @@ docs/               设计文档
 | P5 | 12/16–12/22 | 导出离线包（§11，必须在 12/28 停服提醒前上线） | 导出的 zip 双击能离线打开 |
 | 之后 | 12/16 起 | 运营后台「系统」页（停服日期、关闭激活、敏感词编辑；上线时先用 CLI / 配置文件代替）、访问统计、手势控制按钮、子域名改名（3 次上限 + 30 天冷却）、可交互物件（情书彩蛋等） | 持续发布 |
 | 停服 | 12/28 起提醒，约 2/28 | 停服横幅 → 关闭激活 → 销毁 | 数据全部清除 |
+
+---
+
+## 16. API 路由清单
+
+> 状态：已确认（2026-12-09）。P2 实现这里标为 P2 的部分；标 P3 的运营接口随运营后台一起做；标「之后」的不在上线范围。
+
+### 16.1 通用约定
+
+- 全部由 `apps/server` 一个 Hono 进程提供，先按 Host 分流（§3.1），再按路径匹配。`APP_DOMAIN` 决定三类 Host；本地开发时 `APP_DOMAIN=localhost`，用 `http://admin.localhost:8787`、`http://alice.localhost:8787` 访问。
+- JSON 接口统一用 `application/json`。出错时返回 `{ "error": "<code>" }` 和相应的 HTTP 状态码；界面文案由前端根据 `code` 决定，服务端不返回中文。
+- 用户接口从 session cookie 取 `user_id`（§4.4），请求体里不出现归属字段。
+- 写操作（POST/PUT/PATCH/DELETE）检查 `Origin` 必须是 `admin.{域名}`，作为 SameSite=Lax 之外的第二层 CSRF 防护。
+- 限流在进程内存里计数（只有一台服务器）。
+
+### 16.2 查看页 Host：`{sub}.{域名}`
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| GET | `/` | 查站点（§3.2）。按状态返回：正常 → 注入 `window.__TREE__` 的查看页；需要密码 → 密码页 **401**；子域名不存在 → **404**；未发布 → **404**（「还在装扮中」页）；已下线 → **410**。状态页是服务端直接输出的静态 HTML（`viewer-states.html` 的样式），不加载渲染器，也不带品牌 | P2 |
+| POST | `/_/unlock` | 表单字段 `password`。正确 → 设置 host-only 签名 cookie（§7，内含密码版本号，有效期 7 天）并 303 回 `/`；错误 → 密码页加错误提示，**401**；超过限流 → **429** 页面 | P2 |
+| GET | `/media/{assetId}/{thumb\|large\|audio}` | 只提供**已发布版本里引用到的**资源；有访问密码时同样校验 cookie。带 `Cache-Control: private, max-age=…` | P2 |
+| GET | `/_v/*` | 查看页的构建产物（JS、CSS、字体、默认曲目、mediapipe） | P2 |
+
+- 查看页构建改为 `base: '/_v/'`，这样它能和控制台挂在同一个 Host 下（见 16.3 的预览）。
+- 子域名的查站点结果缓存在内存 LRU 中（包含已发布配置和它引用的 assetId 集合），发布、下线、改密码时清除。
+- 密码页限流：同一 IP + 子域名每分钟 5 次、每小时 30 次。
+
+### 16.3 控制台 Host：`admin.{域名}`
+
+**页面与静态资源**
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| GET | `/_v/?preview` | 预览 iframe：同一份查看页构建产物，与控制台同源（§9） | P2 |
+| GET | `/media/{assetId}/{size}` | 控制台和预览用：只校验资源属于当前 session 的用户，不要求已发布 | P2 |
+| GET | `/`、`/ops`、其他路径 | 控制台 SPA（`apps/console` 构建产物），未匹配的路径回退到 `index.html` | P3 |
+
+**公开信息**
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| GET | `/api/meta` | `{ domain, activationOpen, shutdownAt, noticeFrom }`；登录页用它显示「已停止激活」，控制台用它显示停服横幅 | P2 |
+
+**登录与激活**（§4）
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| POST | `/api/auth/login` | `{ token }`。token 状态为 `active` → 创建 session，返回 `{ state: 'ready' }`；为 `unused` → 设置**激活 cookie**（30 分钟有效，只记录 token_id），返回 `{ state: 'activate' }`；token 不存在 → 401 `token_invalid`；已吊销 → 401 `token_revoked`；未激活且激活已关闭 → 403 `activation_closed`；超过限流 → 429 `rate_limited` | P2 |
+| GET | `/api/subdomains/{name}` | 实时检查：`{ available: true }`，或 `{ available: false, reason: 'format' \| 'reserved' \| 'taken' \| 'blocked' }`（blocked 表示命中敏感词或在冷却期内）。需要 session 或激活 cookie 才能调用；按 IP 每分钟 60 次 | P2 |
+| POST | `/api/activate` | `{ orderNo, subdomain, agreed: true }`，需要激活 cookie。在一个事务里完成：创建 user、绑定 token（改为 active）、用「极光雪山」默认配置建站点草稿。成功后清掉激活 cookie，设置 session，返回 `{ state: 'ready' }`。子域名被抢先占用 → 409 `subdomain_taken`；激活 cookie 过期 → 401 `activation_expired` | P2 |
+| POST | `/api/auth/logout` | 删除当前 session | P2 |
+| POST | `/api/auth/reset-token` | 生成新 token，旧 token 改为 `revoked` 并记录 `replaced_by`；**同时注销这个用户的其他 session**，当前 session 保留。返回 `{ token }`（明文只返回这一次） | P2 |
+
+激活第 2–4 步（订单号、地址、服务说明）在前端逐步填写，最后一次性提交到 `/api/activate`，服务端不保存半成品。
+
+**站点、草稿、发布**
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| GET | `/api/site` | `{ subdomain, url, status, draft, published, publishedAt, revision, hasPassword, statsEnabled, viewCount, storage: { used, limit, photos, audio } }`。「有 N 处修改未发布」由前端比较 `draft` 和 `published` 得出 | P2 |
+| PUT | `/api/site/draft` | `{ config, revision }`。用 zod schema 校验；`revision` 和服务端不一致 → 409 `draft_conflict`（例如在两个标签页里同时编辑）。保存成功后重新计算资源的引用状态，返回新的 `revision`。控制台在编辑后防抖自动保存 | P2 |
+| POST | `/api/site/publish` | 把当前草稿存为 `site_versions` 中的新版本，设为已发布，并清除查看页缓存。页面上的文字（TreeConfig 里的全部文本字段）命中敏感词 → 422 `sensitive_words`，附 `{ fields: [...] }` 指出是哪几项，不发布，并写一条 `events` 记录。保存草稿时不检查 | P2 |
+| PUT | `/api/site/password` | `{ password }`（4–32 位）设置或修改访问密码；`{ password: null }` 关闭。每次修改 `password_ver` 加 1，之前下发的 cookie 全部失效 | P2 |
+| PATCH | `/api/site/settings` | `{ statsEnabled }` | 之后 |
+| PUT | `/api/site/subdomain` | 改名（3 次上限 + 30 天冷却） | 之后 |
+| GET | `/api/site/export` | 流式下载离线包 zip（§11） | P5 |
+
+**媒体**（§6）
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| POST | `/api/media/photo` | multipart，字段 `thumb` 和 `large`（都是 WebP，由浏览器生成）。用 magic bytes 校验类型；thumb 不超过 1MB，large 不超过 8MB；超出配额 → 413 `quota_exceeded`。返回 `{ assetId, bytes }`；这时资源还没被引用 | P2 |
+| POST | `/api/media/audio` | multipart，字段 `file`（mp3/m4a，不超过 20MB）。返回 `{ assetId, bytes }` | P2 |
+| DELETE | `/api/media/{assetId}` | 只能删除草稿和已发布版本都不引用的资源，否则 409 `asset_in_use` | P2 |
+
+- 张数上限（100 张照片、5 首音乐）由 TreeConfig schema 在保存草稿时校验；上传接口只管字节数和配额。
+- 定时任务（每小时执行）：删除草稿和已发布版本都不引用、且创建超过 24 小时的资源。配额按 `assets` 表里所有行的字节数计算，所以孤儿文件在被清理前也占配额。
+
+**运营后台**（§4.5、§10.3；接口在 P3 随界面一起做）
+
+| 方法 | 路径 | 说明 | 阶段 |
+|---|---|---|---|
+| POST | `/api/ops/login` | `{ username, password }` → 设置短期的「待验证」cookie | P3 |
+| POST | `/api/ops/totp` | `{ code }` → 设置运营 session（独立的 cookie，有效期 12 小时） | P3 |
+| POST | `/api/ops/logout` | | P3 |
+| GET | `/api/ops/overview` | token 各状态数量、存储总用量、磁盘剩余空间、最近一次备份、最近动态 | P3 |
+| POST | `/api/ops/tokens/batch` | `{ count, batch }` → 直接返回 CSV 下载 | P3 |
+| GET | `/api/ops/tokens` | `?q=&status=&cursor=`，q 可以是 token 后 4 位、订单号或子域名 | P3 |
+| POST | `/api/ops/tokens/{id}/reissue` | 为这个用户补发新 token，返回明文 | P3 |
+| POST | `/api/ops/tokens/{id}/revoke` | | P3 |
+| GET | `/api/ops/sites` | `?q=&status=&cursor=` | P3 |
+| POST | `/api/ops/sites/{id}/takedown`、`/restore` | 下线或恢复，并清除查看页缓存 | P3 |
+| POST | `/api/ops/users/{id}/ban` | 封禁用户：站点下线，所有 session 和 token 失效 | P3 |
+| GET/PUT | `/api/ops/settings` | 停服日期、提醒开始日期、是否开放激活、敏感词表 | 之后 |
+
+### 16.4 命令行（`apps/server` 的脚本）
+
+| 命令 | 说明 |
+|---|---|
+| `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名和密码，生成新的 TOTP 密钥并在终端显示二维码。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致 |
+| `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个） |
+| `pnpm ops:tokens --count N --batch "备注"` | 运营后台上线之前用它批量生成 token，输出 CSV |
+| `pnpm db:migrate` | 执行数据库迁移 |
+
+### 16.5 对 §13 数据模型的补充
+
+- `sites.revision int`：草稿乐观锁用。
+- `assets.site_id`：省略，一个用户只有一个站点，用 `user_id` 即可。`referenced` 改为在保存草稿或发布时重新计算。
+- 新增 `events(id, at, kind, user_id null, site_id null, detail jsonb)`：激活、发布、重置 token、敏感词拦截、下线等事件，供运营概览的「最近动态」使用。P2 就开始写入。
+- 激活过程不需要新表：激活 cookie 本身就是签名的 `{ tokenId, exp }`。
+
+### 16.6 敏感词策略（2026-12-09 确认）
+
+命中即拦截，不设人工待审队列：选子域名时命中 → `blocked`；发布时文字命中 → 拒绝发布并指出字段。每次拦截写一条 `events`，运营在概览的「最近动态」里看到。站点状态只有 `live` 和 `taken_down` 两种；运营发现问题页面时手动下线。

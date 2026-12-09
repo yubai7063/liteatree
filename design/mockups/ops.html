@@ -179,7 +179,7 @@ td.act .btn{margin-left:4px}
   <nav aria-label="运营后台">
     <button data-v="overview" aria-current="page"><svg class="ico"><use href="#i-layout-dashboard"/></svg>概览</button>
     <button data-v="tokens"><svg class="ico"><use href="#i-ticket"/></svg>Token</button>
-    <button data-v="sites"><svg class="ico"><use href="#i-globe"/></svg>站点<span class="badge warn">2</span></button>
+    <button data-v="sites"><svg class="ico"><use href="#i-globe"/></svg>站点</button>
     <button data-v="system"><svg class="ico"><use href="#i-settings-2"/></svg>系统</button>
   </nav>
   <div class="who"><svg class="ico s"><use href="#i-shield-check"/></svg>ops · 已通过 TOTP<button class="btn sm quiet icon" aria-label="退出"><svg class="ico s"><use href="#i-log-out"/></svg></button></div>
@@ -261,11 +261,11 @@ td.act .btn{margin-left:4px}
   <!-- 站点 -->
   <div class="content" data-view="sites" hidden>
     <section class="panel">
-      <header><h2>站点</h2><span class="hint">2 个站点被举报或命中敏感词，待处理</span></header>
+      <header><h2>站点</h2><span class="hint">命中敏感词的内容在发布时就会被拦下，记录见概览的最近动态。</span></header>
       <div class="table-wrap"><table class="stack">
         <thead><tr><th>子域名</th><th>状态</th><th>访问</th><th>照片</th><th>用量</th><th>最后发布</th><th>订单号</th><th></th></tr></thead>
         <tbody>
-          <tr><td class="mono sub">night-letter</td><td><span class="badge warn">待处理 · 敏感词</span></td><td><svg class="ico s" aria-label="有访问密码"><use href="#i-lock"/></svg></td><td>12</td><td>96 MB</td><td class="muted">12-08 18:40</td><td class="mono">3921 0042 7765</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm danger"><svg class="ico s"><use href="#i-ban"/></svg>下线</button></td></tr>
+          <tr><td class="mono sub">night-letter</td><td><span class="badge live">在线</span></td><td><svg class="ico s" aria-label="有访问密码"><use href="#i-lock"/></svg></td><td>12</td><td>96 MB</td><td class="muted">12-08 18:40</td><td class="mono">3921 0042 7765</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm danger"><svg class="ico s"><use href="#i-ban"/></svg>下线</button></td></tr>
           <tr><td class="mono sub">alice</td><td><span class="badge live">在线</span></td><td class="muted">公开</td><td>23</td><td>312 MB</td><td class="muted">12-08 21:17</td><td class="mono">3919 8870 2316</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm quiet">下线</button></td></tr>
           <tr><td class="mono sub">xiaoyu</td><td><span class="badge idle">未发布</span></td><td class="muted">公开</td><td>0</td><td>0 MB</td><td class="muted">—</td><td class="mono">3920 1184 5521</td><td class="act"><button class="btn sm quiet">下线</button></td></tr>
           <tr><td class="mono sub">moonlight</td><td><span class="badge live">在线</span></td><td><svg class="ico s" aria-label="有访问密码"><use href="#i-lock"/></svg></td><td>87</td><td>904 MB</td><td class="muted">12-07 23:51</td><td class="mono">3918 6631 0098</td><td class="act"><button class="btn sm"><svg class="ico s"><use href="#i-eye"/></svg>查看</button><button class="btn sm quiet">下线</button></td></tr>
@@ -288,7 +288,7 @@ td.act .btn{margin-left:4px}
       <header><h2>敏感词</h2><span class="hint num">当前 1,284 条</span></header>
       <div class="pad field"><textarea class="textarea" rows="5" aria-label="敏感词表，每行一个">示例词一
 示例词二
-示例词三</textarea><span class="hint">每行一个。会检查子域名、页面标题、称呼、祝福语和照片说明。</span><div><button class="btn primary sm">保存</button></div></div>
+示例词三</textarea><span class="hint">每行一个。选地址和发布时检查子域名和页面上的全部文字，命中就不让通过。</span><div><button class="btn primary sm">保存</button></div></div>
     </section>
   </div>
 </div>

@@ -15,7 +15,7 @@ All decisions below were approved by the user. Treat them as binding; raise a co
 
 ## State
 
-P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). P1 is done; next is **P2** (start by adding the API route list to ARCHITECTURE).
+P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). P1 is done; next is **P2**, the server. Its API route list is ARCHITECTURE §16 (approved 2026-12-09), including the sensitive-word policy: block on hit, no review queue.
 
 ## Commands
 
