@@ -57,6 +57,16 @@ describe('upgradeConfig', () => {
     expect(resolveConfig({ version: 1, sky: { colors: ['#000000'] } }).sky.horizon).toBe('#000000')
   })
 
+  it('halves version 1 snow onto the wider scale, and only version 1', () => {
+    expect(resolveConfig({ ...V1, weather: { snow: 1 } }).weather.snow).toBe(0.5)
+    expect(resolveConfig({ ...V1, weather: { snow: 0.7 } }).weather.snow).toBe(0.35)
+    expect(resolveConfig({ weather: { snow: 1 } }).weather.snow).toBe(1)
+  })
+
+  it('gives version 1 aurora the upstream tilt', () => {
+    expect(resolveConfig(V1).sky.aurora.tilt).toBe(0.35)
+  })
+
   it('leaves current data alone', () => {
     const current = resolveConfig({ theme: 'twilight-town' })
     expect(upgradeConfig(current)).toBe(current)

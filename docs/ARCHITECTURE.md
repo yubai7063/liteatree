@@ -164,7 +164,7 @@ TreeConfig {
   theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle'
   sky:     { horizon, zenith,                                      // 底色
              stars:    { enabled, density, brightness, size, color, twinkle, twinkleSpeed },
-             aurora:   { enabled, intensity, height, colors: [低, 高, 紫] },
+             aurora:   { enabled, intensity, height, tilt, colors: [低, 高, 紫] },
              milkyWay: { enabled, intensity, tilt,   colors: [雾, 核心, 尘埃] },
              glow:     { enabled, intensity, height, colors: [天边, 光带, 上方] },
              moon:     { enabled } }                               // 滑块都是 0..1
@@ -172,7 +172,7 @@ TreeConfig {
   tree:    { primary, accent, needles: 'spruce' | 'frost' | 'emerald', particles: number,
              topper: 'star' | 'snowflake' | 'heart' }
   decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice' }
-  weather: { snow: 0..1 }
+  weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
   effects: { bloom: 0..1 }
   text:    { pageTitle, name, message, introText,
              countdown: { enabled, target: 'christmas' | ISODate, label } }
@@ -183,7 +183,7 @@ TreeConfig {
 
 **天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
 
-**版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
+**版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6；雪量减半（新刻度上限是原来的 5 倍）。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
 
 站点级设置（不属于 TreeConfig）：子域名、访问密码、是否开启访问统计（**默认关闭**）。
 

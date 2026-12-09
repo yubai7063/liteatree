@@ -5,30 +5,31 @@ import { SKY_PRESETS, THEMES, type SkyConfig, type SkyPresetId, type ThemeId } f
 
 type Layers = {
   stars: Pick<SkyConfig['stars'], 'enabled' | 'density' | 'brightness' | 'size' | 'twinkle' | 'twinkleSpeed'>
-  aurora: Pick<SkyConfig['aurora'], 'enabled' | 'intensity' | 'height'>
+  aurora: Pick<SkyConfig['aurora'], 'enabled' | 'intensity' | 'height' | 'tilt'>
   milkyWay: Pick<SkyConfig['milkyWay'], 'enabled' | 'intensity' | 'tilt'>
   glow: Pick<SkyConfig['glow'], 'enabled' | 'intensity' | 'height'>
 }
 
 const off = { enabled: false, intensity: 0.5 }
-// Slider midpoints (intensity 0.5, height 0.5, brightness 0.35, size 0.3) reproduce the version 1 shader exactly.
+// Slider midpoints (intensity 0.5, height 0.5, brightness 0.35, size 0.3, aurora tilt 0.35) reproduce the version 1 shader exactly.
+const auroraOff = { enabled: false, intensity: 0.5, height: 0.5, tilt: 0.35 }
 const stars = { enabled: true, brightness: 0.35, size: 0.3, twinkle: false, twinkleSpeed: 0.4 }
 export const SKY_PRESET_LAYERS: Record<SkyPresetId, Layers> = {
   aurora: {
     stars: { ...stars, density: 0.4 },
-    aurora: { enabled: true, intensity: 0.5, height: 0.5 },
+    aurora: { ...auroraOff, enabled: true },
     milkyWay: { ...off, tilt: 0.75 },
     glow: { ...off, height: 0.5 },
   },
   starfield: {
     stars: { ...stars, density: 0.56, twinkle: true, twinkleSpeed: 0.35 },
-    aurora: { ...off, height: 0.5 },
+    aurora: auroraOff,
     milkyWay: { enabled: true, intensity: 0.5, tilt: 0.75 },
     glow: { ...off, height: 0.5 },
   },
   gradient: {
     stars: { ...stars, density: 0.32 },
-    aurora: { ...off, height: 0.5 },
+    aurora: auroraOff,
     milkyWay: { ...off, tilt: 0.75 },
     glow: { enabled: true, intensity: 0.5, height: 0.5 },
   },
@@ -95,11 +96,14 @@ function legacySky(old: Record<string, unknown>, theme: ThemeId): Record<string,
   return sky
 }
 
+/** Version 1 snow 0..1 (0–2000 flakes) → version 2, where 0.5 is 2000 flakes. */
+export const legacySnow = (s: number) => Math.round(s * 500) / 1000
+
 const LEGACY_SKY_KEYS = ['type', 'colors', 'starDensity']
 
 /**
  * Upgrades stored or incoming config data to the current version before it is merged and validated.
- * Version 1 only differs in `sky`. Anything that isn't an object passes through for the schema to reject.
+ * Version 1 differs in `sky` and in the scale of `weather.snow`. Anything that isn't an object passes through for the schema to reject.
  */
 export function upgradeConfig(raw: unknown): unknown {
   if (!isPlainObject(raw)) return raw
@@ -109,5 +113,10 @@ export function upgradeConfig(raw: unknown): unknown {
   const theme: ThemeId = THEMES.includes(raw.theme as ThemeId) ? (raw.theme as ThemeId) : 'aurora-peaks'
   const out: Record<string, unknown> = { ...raw, version: 2 }
   if (legacySkyData) out.sky = legacySky(sky, theme)
+  // Version 2 doubled the snow scale: the old maximum sits at 0.5, so halving keeps the same number of flakes.
+  const weather = raw.weather
+  if (raw.version === 1 && isPlainObject(weather) && typeof weather.snow === 'number') {
+    out.weather = { ...weather, snow: legacySnow(weather.snow) }
+  }
   return out
 }

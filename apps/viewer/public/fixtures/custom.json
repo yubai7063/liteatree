@@ -3,7 +3,7 @@
   "theme": "aurora-peaks",
   "tree": { "primary": "#9ad8ff", "accent": "#f7a8ff", "particles": 4000 },
   "decor": { "boxes": 120, "bells": 300, "boxColors": ["#2b4f8f", "#e9e2c9"], "bellColor": "#d9e6f2" },
-  "weather": { "snow": 1 },
+  "weather": { "snow": 0.5 },
   "effects": { "bloom": 0.5 },
   "terrain": { "fog": { "color": "#1b2440" } },
   "text": { "pageTitle": "Happy Holidays", "name": "小雪", "message": "这一年谢谢你。", "countdown": { "enabled": false } }

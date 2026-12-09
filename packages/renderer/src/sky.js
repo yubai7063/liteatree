@@ -15,7 +15,7 @@ const skyFragment = `
   uniform vec3 horizonColor, zenithColor, starColor;
   uniform float starOn, starCut1, starCut2, starGain, starSize, twinkle, twinkleRate;
   uniform vec3 auroraLow, auroraHigh, auroraViolet;
-  uniform float auroraAmount, auroraLift;
+  uniform float auroraAmount, auroraLift, auroraSlope;
   uniform vec3 milkyHaze, milkyCore, milkyDust;
   uniform float milkyAmount, milkySlope;
   uniform vec3 glowLow, glowHigh, glowTop;
@@ -90,7 +90,7 @@ const skyFragment = `
     stars+=milky*milkyAmount*starfield(st,mix(240.,150.,lightweight),.55,1.)*.9;
     c+=starColor*stars*smoothstep(.16,.48,uv.y);
     vec2 a=p;
-    a.y+=.20*a.x+.035*sin(a.x*6.+time*.05)-auroraLift;
+    a.y+=auroraSlope*a.x+.035*sin(a.x*6.+time*.05)-auroraLift;
     vec3 lights=curtain(a,0.)*.67+curtain(a+vec2(.25,.16),1.)*.57;
     if(lightweight<.5)lights+=curtain(a-vec2(.20,.002),2.)*.35;
     c+=lights*auroraAmount*smoothstep(.28+auroraLift,.57+auroraLift,uv.y);
@@ -128,13 +128,15 @@ const starCut2=knots([0,.2,.6,1],[.997,.985,.895,.68])
 const starGain=knots([0,.35,1],[.35,1,3.4])
 const starSize=knots([0,.3,1],[.7,1,2.3])
 const twinkleRate=knots([0,1],[.5,7])
+// Positive slope lowers the right end of the curtains; 0.35 is the upstream .20.
+const auroraSlope=knots([0,.35,1],[.65,.2,-.65])
 const auroraLift=knots([0,.5,1],[-.2,0,.14])
 const glowBase=knots([0,.5,1],[.16,.3,.46])
 const glowDecay=knots([0,.5,1],[12,6.5,2.6])
 const milkySlope=knots([0,1],[-.9,.9])
 const COLOR_UNIFORMS=['horizonColor','zenithColor','starColor','auroraLow','auroraHigh','auroraViolet',
   'milkyHaze','milkyCore','milkyDust','glowLow','glowHigh','glowTop']
-const FLOAT_UNIFORMS=['starOn','starCut1','starCut2','starGain','starSize','twinkle','twinkleRate','auroraAmount','auroraLift',
+const FLOAT_UNIFORMS=['starOn','starCut1','starCut2','starGain','starSize','twinkle','twinkleRate','auroraAmount','auroraLift','auroraSlope',
   'milkyAmount','milkySlope','glowAmount','glowBase','glowDecay','moonOn','moonPhase']
 
 /** Screen-space backdrop: shader sky plus a painted terrain layer. */
@@ -184,6 +186,7 @@ export function makeSky(lite, config) {
     u.twinkleRate.value=twinkleRate(stars.twinkleSpeed)
     u.auroraAmount.value=aurora.enabled?amount(aurora.intensity):0
     u.auroraLift.value=auroraLift(aurora.height)
+    u.auroraSlope.value=auroraSlope(aurora.tilt)
     u.milkyAmount.value=milkyWay.enabled?amount(milkyWay.intensity):0
     u.milkySlope.value=milkySlope(milkyWay.tilt)
     u.glowAmount.value=glow.enabled?amount(glow.intensity):0

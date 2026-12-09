@@ -39,7 +39,7 @@ export const TreeConfigSchema = z.object({
       twinkle: z.boolean(),
       twinkleSpeed: unit,
     }),
-    aurora: z.object({ enabled: z.boolean(), intensity: unit, height: unit, colors: triple }),
+    aurora: z.object({ enabled: z.boolean(), intensity: unit, height: unit, tilt: unit, colors: triple }),
     milkyWay: z.object({ enabled: z.boolean(), intensity: unit, tilt: unit, colors: triple }),
     glow: z.object({ enabled: z.boolean(), intensity: unit, height: unit, colors: triple }),
     moon: z.object({ enabled: z.boolean() }),

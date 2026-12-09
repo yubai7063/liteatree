@@ -95,6 +95,8 @@ function Layer({ title, hint, on, onToggle, children }: {
 const MOON_NAMES = ['新月', '蛾眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月']
 const moonName = ({ phase }: { phase: number }) => MOON_NAMES[Math.round(phase * 8) % 8]!
 const tiltName = (t: number) => (t < 0.4 ? '左高右低' : t > 0.6 ? '左低右高' : '水平')
+// Aurora tilt is level at 0.5 (renderer sky.js); the default 0.35 is the upstream gentle fall to the right.
+const auroraTiltName = (t: number) => (t < 0.42 ? '左高右低' : t > 0.58 ? '左低右高' : '水平')
 const STRENGTH = ['淡', '适中', '浓']
 
 function SkyLayers({ config, edit }: PaneProps) {
@@ -128,6 +130,7 @@ function SkyLayers({ config, edit }: PaneProps) {
       <Swatches label="极光颜色" list={skyLayerColors(config, 'aurora')} value={sky.aurora.colors} onChange={colors => set('aurora', { colors })} />
       {range('aurora', 'intensity', '强度', v => level(v, STRENGTH))}
       {range('aurora', 'height', '高度', v => level(v, ['低', '中', '高']))}
+      {range('aurora', 'tilt', '走向', auroraTiltName)}
     </Layer>
     <Layer title="银河" on={sky.milkyWay.enabled} onToggle={enabled => set('milkyWay', { enabled })}>
       <Swatches label="银河颜色" list={skyLayerColors(config, 'milkyWay')} value={sky.milkyWay.colors} onChange={colors => set('milkyWay', { colors })} />
@@ -161,7 +164,7 @@ export function ScenePane({ config, edit }: PaneProps) {
     </section>
     <section className="grp">
       <h4>天气与光效</h4>
-      <Range label="雪量" value={weather.snow} min={0} max={1} step={0.05} display={weather.snow === 0 ? '不下雪' : level(weather.snow, ['小', '中', '大'])}
+      <Range label="雪量" value={weather.snow} min={0} max={1} step={0.05} display={weather.snow === 0 ? '不下雪' : level(weather.snow, ['小', '中', '大', '暴雪'])}
         onChange={snow => edit(c => ({ ...c, weather: { snow } }))} />
       <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} display={effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
         onChange={bloom => edit(c => ({ ...c, effects: { bloom } }))} />

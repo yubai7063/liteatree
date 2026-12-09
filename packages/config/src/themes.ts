@@ -25,7 +25,7 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     },
     tree: { primary: '#d4e8ff', accent: '#8fb8ff', needles: 'frost', topper: 'snowflake' },
     decor: { boxColors: ['#2c4377', '#dfe6f0'], bellColor: '#c8d6e8', garland: 'ice' },
-    weather: { snow: 0.45 },
+    weather: { snow: 0.225 },
     effects: { bloom: 0.34 },
   },
 
@@ -46,7 +46,7 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     },
     tree: { primary: '#ffcf96', accent: '#ff6b7a', needles: 'emerald', topper: 'star' },
     decor: { boxColors: ['#b8344a', '#f0e3c8'], bellColor: '#e8b04a', garland: 'candy' },
-    weather: { snow: 0.5 },
+    weather: { snow: 0.25 },
     effects: { bloom: 0.33 },
   },
 
@@ -67,7 +67,7 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     },
     tree: { primary: '#ffd27a', accent: '#ff9a4a', needles: 'spruce', particles: 8000, topper: 'heart' },
     decor: { boxColors: ['#8a2a1c', '#d9b36a'], bellColor: '#f0c060', garland: 'warm' },
-    weather: { snow: 0.3 },
+    weather: { snow: 0.15 },
     effects: { bloom: 0.45 },
   },
 }

@@ -12,7 +12,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     zenith: '#030711',
     stars: { enabled: true, density: 0.4, brightness: 0.35, size: 0.3, color: '#94c2ff', twinkle: false, twinkleSpeed: 0.4 },
     // low, high, violet
-    aurora: { enabled: true, intensity: 0.5, height: 0.5, colors: ['#03734f', '#13e69c', '#61189e'] },
+    aurora: { enabled: true, intensity: 0.5, height: 0.5, tilt: 0.35, colors: ['#03734f', '#13e69c', '#61189e'] },
     // core, glow, dust edge
     milkyWay: { enabled: false, intensity: 0.5, tilt: 0.75, colors: ['#1b2c55', '#3a5a9a', '#3b2a70'] },
     // horizon, band above it, upper tint
@@ -40,7 +40,8 @@ export const DEFAULT_CONFIG: TreeConfig = {
     bellColor: '#f2c14e',
     garland: 'warm',
   },
-  weather: { snow: 0.7 },
+  // Snow 0.5 is the version 1 maximum (2000 flakes); above it the count climbs to 5× that (renderer scene.js).
+  weather: { snow: 0.35 },
   effects: { bloom: 0.31 },
   text: {
     pageTitle: 'Merry Christmas',
