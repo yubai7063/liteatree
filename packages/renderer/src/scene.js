@@ -172,10 +172,10 @@ export function createWorld(element, initialConfig, options={}) {
   const rim=new T.DirectionalLight('#69cba3',.77)
   rim.position.set(-6,3,7)
   scene.add(cool,warm,rim)
-  // Cool sky light follows the theme's star tint (sky.colors[5]); the upstream
+  // Cool sky light follows the theme's star tint (sky.stars.color); the upstream
   // tint maps to the upstream light colours exactly.
   function tintLights(next) {
-    const tint=next.sky.colors[5]??'#94c2ff'
+    const tint=next.sky.stars.color
     const ratio=[1,3,5].map((i,k)=>parseInt(tint.slice(i,i+2),16)/[148,194,255][k])
     const scaled=(hex)=>new T.Color().setRGB(...[1,3,5].map((i,k)=>Math.min(255,parseInt(hex.slice(i,i+2),16)*ratio[k])/255),T.SRGBColorSpace)
     hemisphere.color.copy(scaled('#b0e2f4'))
