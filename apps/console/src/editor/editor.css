@@ -62,6 +62,12 @@
 .editor .theme[aria-pressed=true] span{color:var(--gold-hi)}
 .editor .swatches{flex-wrap:wrap}
 
+/* Sky layers */
+.editor .layer{display:grid;gap:16px;padding:14px 16px;border-radius:var(--radius);background:var(--night-1);border:1px solid var(--line)}
+.editor .layer>.row .t>span:first-child{font-size:14px;color:var(--snow)}
+.editor .layer .row .label+.hint{margin-top:2px}
+.editor .grp>.hint{margin:-8px 0 0}
+
 /* Photos */
 .editor .drop{display:grid;place-items:center;gap:6px;padding:22px;border:1.5px dashed #bdd9de44;border-radius:var(--radius);color:var(--frost);text-align:center;background:var(--night-1);transition:border-color .18s,background .18s}
 .editor .drop:hover,.editor .drop.over{border-color:var(--gold);background:var(--night-2)}

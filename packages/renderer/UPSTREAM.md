@@ -27,9 +27,16 @@ Dropped (ARCHITECTURE §9): `share.js`, `?gift` links, Netlify/Cloudflare functi
 - `sky.js`: the shader takes its colours from `sky.colors` (stored as raw shader values ×255, so defaults are exact) and switches between `aurora` / `starfield` (milky band) / `gradient` (horizon glow) with uniforms, so sky changes apply live. Star density drives the star cutoffs.
 - `terrain.js` (new, split from `sky.js` `drawTerrain`): painters for `mountains` (upstream), `forest`, `town`, `none`, all sharing the snowfield. Secondary shades derive from `terrain.palette` by upstream ratios. Repainted only when type or palette changes.
 - `tree.js`: needle palettes (`spruce` upstream, `frost`, `emerald`), garland styles (`warm` upstream, `candy`, `ice`) recoloured in place, toppers (`star` upstream, `snowflake`, `heart`) rebuilt on change.
-- `scene.js`: the cool hemisphere and key lights follow `sky.colors[5]` (star tint).
+- `scene.js`: the cool hemisphere and key lights follow the star tint (now `sky.stars.color`).
 
-Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours (cranberry, ivory, glass), gallery frame materials, the moon.
+Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours (cranberry, ivory, glass), gallery frame materials, the moon's size and position.
+
+## Sky layers (2026-12-09)
+
+- `sky.js`: the three sky modes became four layers that add up in one shader: stars (density, brightness, size, colour, optional per-star random twinkle with a rate), aurora (intensity, height), milky way (intensity, tilt; a coloured haze, a core with a dark rift and dust, drawn from `milkyWay.colors`) and horizon glow (intensity, height; three colours). Sliders map to shader values through piecewise-linear knots that put the upstream values at the default slider positions.
+- The milky way of P1 only added `starColor × 0.16` and never read its three colours (`sky.colors[2..4]` fed the aurora curtains and the glow only), so the console's 「银河颜色」 had no effect, and the faint band was crushed by the shader's `pow(c, 2.45)` and the ACES toe. It now uses its own colours at a visible strength.
+- The moon is a lit sphere whose sun direction follows `moonPhase()` from `@tree/config/moon` (the upstream moon was a fixed crescent). `moon.enabled` hides it.
+- `scene.js`: the cool lights follow `sky.stars.color`.
 
 ## Fonts
 

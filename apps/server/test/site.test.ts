@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { cleanup } from '../src/media'
 import { writeSetting } from '../src/settings'
+import { migrate } from '../src/db'
 import { ADMIN, JPEG, MP3, photoForm, setup, site } from './harness'
 
 async function draft(b: ReturnType<Awaited<ReturnType<typeof setup>>['browser']>) {
@@ -217,5 +218,36 @@ describe('media', () => {
     expect(await cleanup(t.deps)).toEqual({ orphans: 1 })
     expect(existsSync(file)).toBe(false)
     expect((await t.db.query(`SELECT id FROM assets`)).map(r => r.id)).toEqual([used])
+  })
+})
+
+describe('config version 1 data', () => {
+  it('the sky-layers data migration upgrades stored drafts and published versions', async () => {
+    const t = await setup()
+    const { b } = await t.activated('alice')
+    const { draft: config, revision } = await draft(b)
+    await b(ADMIN + '/api/site/publish', { method: 'POST', json: { revision } })
+    const v1 = { ...config, version: 1, theme: 'starry-night',
+      sky: { type: 'starfield', colors: ['#0e1a33', '#02030a', '#1b2c55', '#3a5a9a', '#3b2a70', '#d6e4ff'], starDensity: 0.9 } }
+    await t.db.query('UPDATE sites SET draft_config = $1', [JSON.stringify(v1)])
+    await t.db.query('UPDATE site_versions SET config = $1', [JSON.stringify(v1)])
+    await t.db.query(`DELETE FROM schema_migrations WHERE name = '003_sky_layers.data'`)
+    expect(await migrate(t.db)).toEqual(['003_sky_layers.data'])
+    const { draft: upgraded, published } = await (await b(ADMIN + '/api/site')).json()
+    expect(published).toEqual(upgraded)
+    expect(upgraded.version).toBe(2)
+    expect(upgraded.sky.milkyWay).toMatchObject({ enabled: true, colors: ['#1b2c55', '#3a5a9a', '#3b2a70'] })
+    expect(upgraded.sky.stars).toMatchObject({ density: 0.56, color: '#d6e4ff' })
+    expect(upgraded.sky.type).toBeUndefined()
+  })
+
+  it('accepts a version 1 draft from an old console tab', async () => {
+    const t = await setup()
+    const { b } = await t.activated('alice')
+    const { draft: config, revision } = await draft(b)
+    const res = await b(ADMIN + '/api/site/draft', { method: 'PUT', json: { revision,
+      config: { ...config, version: 1, sky: { type: 'gradient', colors: ['#3a2a4a', '#0c0b22', '#b8604a', '#e08a5c', '#6a3a7a', '#ffe0c0'], starDensity: 0.3 } } } })
+    expect(res.status).toBe(200)
+    expect((await res.json()).config.sky.glow).toMatchObject({ enabled: true, colors: ['#b8604a', '#e08a5c', '#6a3a7a'] })
   })
 })

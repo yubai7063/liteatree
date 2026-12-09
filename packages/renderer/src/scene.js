@@ -27,7 +27,15 @@ function treeSettings(config, lite) {
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
   }
 }
-const snowCount=(config,lite)=>Math.round(config.weather.snow*(lite?570:2000))
+// Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%
+// larger, so a blizzard reads as one. Device tiers cap the count:
+// lite keeps the upstream ratio (570 per 2000) up to 2500, touch devices stop at 6000.
+const touch=typeof matchMedia==='function' && matchMedia('(pointer: coarse)').matches
+function snowCount(config,lite) {
+  const s=config.weather.snow
+  const full=s<=.5 ? s*4000 : T.MathUtils.lerp(2000,16000,(s-.5)/.5)
+  return Math.round(lite ? Math.min(2500,full*570/2000) : touch ? Math.min(6000,full) : full)
+}
 
 const TAU=Math.PI*2
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
@@ -110,12 +118,13 @@ const snowFragment=`
   }
 `
 
-function snowfall(count) {
+const snowScale=(config)=>1+.4*Math.max(0,(config.weather.snow-.5)/.5)
+function snowfall(count,scale=1) {
   const rng=random(4817), points=[], sizes=[], seeds=[]
   for(let i=0;i<count;i++){
     const angle=rng()*TAU,r=Math.sqrt(rng())*30
     points.push(Math.cos(angle)*r,rng()*28,Math.sin(angle)*r)
-    sizes.push(.85+Math.pow(rng(),4)*4.3)
+    sizes.push((.85+Math.pow(rng(),4)*4.3)*scale)
     seeds.push(rng())
   }
   const geo=new T.BufferGeometry()
@@ -160,7 +169,7 @@ export function createWorld(element, initialConfig, options={}) {
   const tree=makeTree(lite,treeSettings(config,lite))
   const gallery=makeGallery(reduce,renderer)
   tree.root.add(gallery.root)
-  let snow=snowfall(snowCount(config,lite))
+  let snow=snowfall(snowCount(config,lite),snowScale(config))
   const field=ground()
   scene.add(tree.root,snow,field.group)
   const hemisphere=new T.HemisphereLight('#b0e2f4','#323b36',1.23)
@@ -172,10 +181,10 @@ export function createWorld(element, initialConfig, options={}) {
   const rim=new T.DirectionalLight('#69cba3',.77)
   rim.position.set(-6,3,7)
   scene.add(cool,warm,rim)
-  // Cool sky light follows the theme's star tint (sky.colors[5]); the upstream
+  // Cool sky light follows the theme's star tint (sky.stars.color); the upstream
   // tint maps to the upstream light colours exactly.
   function tintLights(next) {
-    const tint=next.sky.colors[5]??'#94c2ff'
+    const tint=next.sky.stars.color
     const ratio=[1,3,5].map((i,k)=>parseInt(tint.slice(i,i+2),16)/[148,194,255][k])
     const scaled=(hex)=>new T.Color().setRGB(...[1,3,5].map((i,k)=>Math.min(255,parseInt(hex.slice(i,i+2),16)*ratio[k])/255),T.SRGBColorSpace)
     hemisphere.color.copy(scaled('#b0e2f4'))
@@ -306,8 +315,8 @@ export function createWorld(element, initialConfig, options={}) {
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/3.4)
-    const galleryReveal=T.MathUtils.smoothstep(assemble,.72,1)
+    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
+    const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
     tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,assemble})
@@ -349,7 +358,7 @@ export function createWorld(element, initialConfig, options={}) {
       scene.remove(snow)
       snow.geometry.dispose()
       snow.material.dispose()
-      snow=snowfall(snowCount(next,lite))
+      snow=snowfall(snowCount(next,lite),snowScale(next))
       scene.add(snow)
     }
     if(next.gallery.photos!==previous.gallery.photos)setPhotos(next)

@@ -21,7 +21,7 @@ describe('TreeConfig', () => {
   it('user overrides win over the theme preset', () => {
     const config = resolveConfig({ theme: 'golden-candle', tree: { topper: 'star' } })
     expect(config.tree.topper).toBe('star')
-    expect(config.sky.type).toBe('gradient')
+    expect(config.sky.glow.enabled).toBe(true)
   })
 
   it('empty overrides give the defaults', () => {

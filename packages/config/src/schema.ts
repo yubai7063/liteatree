@@ -6,9 +6,11 @@ import { z } from 'zod'
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected #rrggbb')
 const unit = z.number().min(0).max(1)
 const text = (max: number) => z.string().max(max)
+const triple = z.tuple([hex, hex, hex])
 
 export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle'] as const
-export const SKY_TYPES = ['aurora', 'starfield', 'gradient'] as const
+/** Sky presets: each fills the layer switches and sliders below (see sky.ts). Version 1 stored one of these as `sky.type`. */
+export const SKY_PRESETS = ['aurora', 'starfield', 'gradient'] as const
 export const TERRAIN_TYPES = ['mountains', 'forest', 'town', 'none'] as const
 export const NEEDLES = ['spruce', 'frost', 'emerald'] as const
 export const TOPPERS = ['star', 'snowflake', 'heart'] as const
@@ -22,12 +24,25 @@ export const LIMITS = {
 } as const
 
 export const TreeConfigSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   theme: z.enum(THEMES),
+  // Four layers that blend together, plus the moon (ARCHITECTURE §8). Colours are raw shader values ×255.
   sky: z.object({
-    type: z.enum(SKY_TYPES),
-    colors: z.array(hex).min(1).max(6),
-    starDensity: unit,
+    horizon: hex,
+    zenith: hex,
+    stars: z.object({
+      enabled: z.boolean(),
+      density: unit,
+      brightness: unit,
+      size: unit,
+      color: hex,
+      twinkle: z.boolean(),
+      twinkleSpeed: unit,
+    }),
+    aurora: z.object({ enabled: z.boolean(), intensity: unit, height: unit, tilt: unit, colors: triple }),
+    milkyWay: z.object({ enabled: z.boolean(), intensity: unit, tilt: unit, colors: triple }),
+    glow: z.object({ enabled: z.boolean(), intensity: unit, height: unit, colors: triple }),
+    moon: z.object({ enabled: z.boolean() }),
   }),
   terrain: z.object({
     type: z.enum(TERRAIN_TYPES),
@@ -71,6 +86,8 @@ export const TreeConfigSchema = z.object({
 
 export type TreeConfig = z.infer<typeof TreeConfigSchema>
 export type ThemeId = (typeof THEMES)[number]
+export type SkyPresetId = (typeof SKY_PRESETS)[number]
+export type SkyConfig = TreeConfig['sky']
 
 /** Deep-partial shape accepted for theme presets and user overrides. */
 export type TreeConfigPatch = DeepPartial<TreeConfig>

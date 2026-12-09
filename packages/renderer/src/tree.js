@@ -144,14 +144,15 @@ const pointVertex=`
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
-    float intro=1.-assemble;
-    float vortex=pow(intro,1.35);
+    float particleT=clamp(assemble/.72,0.,1.);
+    float intro=1.-particleT;
+    float vortex=pow(intro,1.5);
     if(vortex>.0001){
       vec3 outer=position+drift*(1.3+.7*seed);
       outer.y+=sin(s+intro*4.)*1.8*vortex;
       p=mix(p,outer,vortex);
       float dist=length(p.xz);
-      float spin=vortex*(10.5+18./(1.5+dist*.35)+seed*3.2);
+      float spin=vortex*(9.5+14./(1.5+dist*.35)+seed*2.8);
       float cs=cos(spin), sn=sin(spin);
       p.xz=vec2(p.x*cs-p.z*sn,p.x*sn+p.z*cs);
     }
@@ -159,7 +160,8 @@ const pointVertex=`
     vBurst=smoothstep(0.06,.78,spread);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
-    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst)*(1.+vortex*.65);
+    float garlandFade=mix(1.,smoothstep(.64,.95,assemble),garland);
+    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst)*(1.+vortex*.65)*garlandFade;
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(3.8+5.1*seed*seed)+vortex*(1.8+2.6*seed);
@@ -225,7 +227,7 @@ const GARLANDS={
   candy:{ tube:['#e8473f','#ff3b3b'], trim:['#f4ece4','#fff2ea'], bulbs:['#ff6a63','#fff1e6','#ffffff','#ff9aa0','#8ff0cf'] },
   ice:{ tube:['#c8d8e6','#9fd0ff'], trim:['#9fb7cc','#d8ecff'], bulbs:['#bfe3ff','#e6f4ff','#ffffff','#9ad0ff','#d6c8ff'] },
 }
-function garland(lite, style) {
+function garland(lite, style, introDissolve) {
   const group=new T.Group()
   const rng=random(36093)
   function location(t, braid=0) {
@@ -241,6 +243,7 @@ function garland(lite, style) {
   const secondary=makeCurve(-.034)
   const gold=new T.MeshStandardMaterial({metalness:.64,roughness:.31,emissiveIntensity:.79})
   const champagne=new T.MeshStandardMaterial({metalness:.67,roughness:.34,emissiveIntensity:.40})
+  if(introDissolve){dissolveDuringBurst(gold,introDissolve);dissolveDuringBurst(champagne,introDissolve)}
   const segments=lite?490:720
   group.add(curveLine(curve,.019,gold,segments,5),curveLine(secondary,.012,champagne,segments,5))
   const bulbs=[]
@@ -300,7 +303,7 @@ const TOPPERS={
       return [x/17,(y+2)/17,0]
     }) },
 }
-function star(type='star') {
+function star(type='star', introDissolve) {
   const look=TOPPERS[type]??TOPPERS.star
   const group=new T.Group()
   group.position.y=startY+height+.57
@@ -321,6 +324,7 @@ function star(type='star') {
   geom.computeVertexNormals()
   const material=new T.MeshStandardMaterial({color:look.body,vertexColors:true,emissive:look.emissive,emissiveIntensity:.87,
     metalness:.45,roughness:.24,side:T.DoubleSide})
+  if(introDissolve)dissolveDuringBurst(material,introDissolve)
   const mesh=new T.Mesh(geom,material)
   const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color(look.glow).multiplyScalar(.86).toArray(),seed:.4,size:104,kind:.74}])
   const lamp=new T.PointLight(look.lamp,13,12,2)
@@ -470,17 +474,18 @@ export function makeTree(lite, config) {
   const needleMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide,envMapIntensity:.72})
   const wood=new T.MeshStandardMaterial({color:'#433327',roughness:.93})
   const branchWood=wood.clone()
-  const dissolve={value:0}
+  const dissolve={value:0}, introDissolve={value:0}
   dissolveDuringBurst(needleMaterial,dissolve)
   dissolveDuringBurst(branchWood,dissolve)
+  dissolveDuringBurst(wood,introDissolve)
   const foliage=new T.Group()
   const branchMesh=new T.Mesh(branch.branches,branchWood), needleMesh=new T.Mesh(branch.needles,needleMaterial)
   foliage.add(branchMesh,needleMesh)
   const trunk=new T.Mesh(new T.CylinderGeometry(.13,.28,2.55,9),wood)
   trunk.position.y=startY+.68
   body.add(trunk,foliage)
-  const bulbs=garland(lite,config.garland), jewelry=decorations(lite)
-  let topper=star(config.topper)
+  const bulbs=garland(lite,config.garland,introDissolve), jewelry=decorations(lite)
+  let topper=star(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
   let particles, previous
@@ -502,7 +507,7 @@ export function makeTree(lite, config) {
     if(previous && previous.topper!==settings.topper) {
       body.remove(topper.group)
       topper.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
-      topper=star(settings.topper)
+      topper=star(settings.topper,introDissolve)
       body.add(topper.group)
     }
     previous={...settings}
@@ -512,19 +517,25 @@ export function makeTree(lite, config) {
     root:tree, update,
     frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
       if(!reduce && floating<.05) tree.rotation.y+=dt*.12
-      const bodyReveal=T.MathUtils.smoothstep(assemble,.62,1)
+      const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)
+      const ornamentReveal=T.MathUtils.smoothstep(assemble,.76,1)
       body.visible=floating<.98 && bodyReveal>.01
-      const size=Math.max(.001,(1-floating)*(.85+.15*bodyReveal))
+      const size=Math.max(.001,1-floating)
       body.scale.setScalar(size)
       body.position.y=(1-size)*-.45
+      introDissolve.value=1-bodyReveal
       dissolve.value=Math.max(T.MathUtils.smoothstep(spread,.04,.61),1-bodyReveal)
       foliage.visible=dissolve.value<1
       const crownWidth=1+.21*dissolve.value
       foliage.scale.set(crownWidth,1,crownWidth)
+      jewelry.baubles.visible=ornamentReveal>.01
+      jewelry.boxes.visible=ornamentReveal>.01
+      jewelry.baubles.scale.setScalar(Math.max(.001,ornamentReveal))
+      jewelry.boxes.scale.setScalar(Math.max(.001,ornamentReveal))
       if(body.visible)jewelry.frame(spread,burstWidth)
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
-      topper.group.scale.setScalar(1+audio*.19)
+      topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
       topper.lamp.intensity=(3+audio*12)*bodyReveal
       for(const points of [particles,bulbs.points,topper.glow]) {
         const u=points.material.uniforms

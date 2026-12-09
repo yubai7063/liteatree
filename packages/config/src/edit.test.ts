@@ -28,9 +28,9 @@ describe('changedFields', () => {
     expect(changedFields(a, a)).toEqual([])
     const b = resolveConfig({
       text: { name: '小雨' },
-      sky: { colors: ['#000000'] },
+      sky: { horizon: '#000000' },
       gallery: { photos: [{ assetId: 'a', caption: '' }, { assetId: 'b', caption: '' }] },
     })
-    expect(changedFields(b, a).sort()).toEqual(['gallery.photos.0', 'gallery.photos.1', 'sky.colors', 'text.name'])
+    expect(changedFields(b, a).sort()).toEqual(['gallery.photos.0', 'gallery.photos.1', 'sky.horizon', 'text.name'])
   })
 })
