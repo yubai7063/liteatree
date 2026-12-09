@@ -15,13 +15,14 @@ All decisions below were approved by the user. Treat them as binding; raise a co
 
 ## State
 
-P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. Next is **P1**.
+P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zod schema, defaults, `resolveConfig`), `packages/renderer` (aurora-noel driven by one config; see its `UPSTREAM.md`), `apps/viewer`. P1 renderer work is built: the four themes (sky types, terrains, needles, toppers, garlands), live `apply()` updates, and the console preview protocol (ARCHITECTURE §9). Still open in P1: the `design/mockups/auth.html` and `viewer-states.html` mockups.
 
 ## Commands
 
 - `npm i -g pnpm@9` once (Node 26 ships without corepack), then `pnpm install`.
 - `pnpm test` (vitest), `pnpm typecheck`, `pnpm build`.
 - `pnpm dev:viewer` → http://127.0.0.1:5173/. Without `window.__TREE__` the viewer loads `apps/viewer/public/fixtures/{name}.json` via `?fixture=name` (default `default`). Add `?lite` for the low-end path.
+- Fixtures exist for each theme (`?fixture=starry-night` …). `?preview` skips the intro, as in the console iframe; `/dev/preview.html` is a dev-only harness that drives it with `postMessage`.
 - Workspace packages are consumed as source (`exports` point at `src/`); there is no per-package build step.
 
 ## Conventions

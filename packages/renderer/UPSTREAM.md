@@ -22,4 +22,11 @@ Dropped (ARCHITECTURE §9): `share.js`, `?gift` links, Netlify/Cloudflare functi
 - `sound.js`: no external default track; the bundled *Silent Night · Music Box* is the `default` track.
 - `intro.jsx`: title and enter prompt come from `config.text`; brand mark removed.
 
-Still hard-coded, parameterised in P1 (ARCHITECTURE §9): sky shader colours, `drawTerrain` palette, scene lights, needle / garland / star materials, gallery frame materials.
+## Changes in P1
+
+- `sky.js`: the shader takes its colours from `sky.colors` (stored as raw shader values ×255, so defaults are exact) and switches between `aurora` / `starfield` (milky band) / `gradient` (horizon glow) with uniforms, so sky changes apply live. Star density drives the star cutoffs.
+- `terrain.js` (new, split from `sky.js` `drawTerrain`): painters for `mountains` (upstream), `forest`, `town`, `none`, all sharing the snowfield. Secondary shades derive from `terrain.palette` by upstream ratios. Repainted only when type or palette changes.
+- `tree.js`: needle palettes (`spruce` upstream, `frost`, `emerald`), garland styles (`warm` upstream, `candy`, `ice`) recoloured in place, toppers (`star` upstream, `snowflake`, `heart`) rebuilt on change.
+- `scene.js`: the cool hemisphere and key lights follow `sky.colors[5]` (star tint).
+
+Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours (cranberry, ivory, glass), gallery frame materials, the moon.

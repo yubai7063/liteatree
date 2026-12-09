@@ -7,14 +7,16 @@ export const DEFAULT_CONFIG: TreeConfig = {
   theme: 'aurora-peaks',
   sky: {
     type: 'aurora',
-    // sky.js: horizon, zenith, aurora teal, aurora violet, star tint
-    colors: ['#0b2231', '#030711', '#13e69c', '#61189e', '#94c2ff'],
+    // Raw shader values ×255 (see renderer sky.js): horizon, zenith,
+    // aurora low (or horizon glow for 'gradient'), aurora high, aurora violet, stars
+    colors: ['#0b2231', '#030711', '#03734f', '#13e69c', '#61189e', '#94c2ff'],
     starDensity: 0.5,
   },
   terrain: {
     type: 'mountains',
-    // sky.js drawTerrain: ridge far → near, then snowfield
-    palette: ['#152e44', '#132b3c', '#0e2634', '#456274', '#193647', '#213e4b', '#05111e'],
+    // Roles: far ridge, middle ridge, near ridge, snow caps, pines, snowfield,
+    // deep shadow, window lights (renderer terrain.js)
+    palette: ['#152e44', '#132b3c', '#0e2634', '#456274', '#193647', '#213e4b', '#05111e', '#ffd48c'],
     fog: { color: '#142b3b', near: 37, far: 72 },
   },
   tree: {

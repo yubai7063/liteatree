@@ -24,6 +24,7 @@ function treeSettings(config, lite) {
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
+    needles:tree.needles, topper:tree.topper, garland:decor.garland,
   }
 }
 const snowCount=(config,lite)=>Math.round(config.weather.snow*(lite?570:2000))
@@ -155,14 +156,15 @@ export function createWorld(element, initialConfig, options={}) {
   controls.minPolarAngle=.55
   controls.maxPolarAngle=Math.PI*.55
   controls.target.set(0,.74,0)
-  const sky=makeSky(lite)
+  const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
   const gallery=makeGallery(reduce,renderer)
   tree.root.add(gallery.root)
   let snow=snowfall(snowCount(config,lite))
   const field=ground()
   scene.add(tree.root,snow,field.group)
-  scene.add(new T.HemisphereLight('#b0e2f4','#323b36',1.23))
+  const hemisphere=new T.HemisphereLight('#b0e2f4','#323b36',1.23)
+  scene.add(hemisphere)
   const cool=new T.DirectionalLight('#a0dfff',1.92)
   cool.position.set(-8,6,-6)
   const warm=new T.DirectionalLight('#ffe1a6',1.90)
@@ -170,6 +172,16 @@ export function createWorld(element, initialConfig, options={}) {
   const rim=new T.DirectionalLight('#69cba3',.77)
   rim.position.set(-6,3,7)
   scene.add(cool,warm,rim)
+  // Cool sky light follows the theme's star tint (sky.colors[5]); the upstream
+  // tint maps to the upstream light colours exactly.
+  function tintLights(next) {
+    const tint=next.sky.colors[5]??'#94c2ff'
+    const ratio=[1,3,5].map((i,k)=>parseInt(tint.slice(i,i+2),16)/[148,194,255][k])
+    const scaled=(hex)=>new T.Color().setRGB(...[1,3,5].map((i,k)=>Math.min(255,parseInt(hex.slice(i,i+2),16)*ratio[k])/255),T.SRGBColorSpace)
+    hemisphere.color.copy(scaled('#b0e2f4'))
+    cool.color.copy(scaled('#a0dfff'))
+  }
+  tintLights(config)
   const generator=new T.PMREMGenerator(renderer)
   const studio=new RoomEnvironment()
   const environment=generator.fromScene(studio,.032)
@@ -294,6 +306,8 @@ export function createWorld(element, initialConfig, options={}) {
     const previous=config
     config=next
     tree.update(treeSettings(next,lite))
+    sky.update(next)
+    tintLights(next)
     scene.fog.color.set(next.terrain.fog.color)
     scene.fog.near=next.terrain.fog.near+fogNear
     scene.fog.far=next.terrain.fog.far

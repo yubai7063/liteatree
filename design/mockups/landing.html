@@ -202,10 +202,10 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   <div class="dock">
     <p class="dock-label">换个主题</p>
     <div class="themes" role="group" aria-label="切换示例主题">
-      <button class="th" aria-pressed="true" data-f="none"><i></i><span>极光雪山<small>当前</small></span></button>
-      <button class="th" aria-pressed="false" data-f="hue-rotate(60deg) brightness(.8)"><i style="filter:hue-rotate(60deg) brightness(.8)"></i><span>星空静夜<small></small></span></button>
-      <button class="th" aria-pressed="false" data-f="hue-rotate(160deg) saturate(1.3)"><i style="filter:hue-rotate(160deg) saturate(1.3)"></i><span>暮色小镇<small></small></span></button>
-      <button class="th" aria-pressed="false" data-f="sepia(.7) saturate(1.6) brightness(.95)"><i style="filter:sepia(.7) saturate(1.6) brightness(.95)"></i><span>暖金烛光<small></small></span></button>
+      <button class="th" aria-pressed="true" data-img="assets/tree-desktop.webp"><i></i><span>极光雪山<small>当前</small></span></button>
+      <button class="th" aria-pressed="false" data-img="assets/theme-starry-night.webp"><i style="background-image:url(assets/theme-starry-night.webp)"></i><span>星空静夜<small></small></span></button>
+      <button class="th" aria-pressed="false" data-img="assets/theme-twilight-town.webp"><i style="background-image:url(assets/theme-twilight-town.webp)"></i><span>暮色小镇<small></small></span></button>
+      <button class="th" aria-pressed="false" data-img="assets/theme-golden-candle.webp"><i style="background-image:url(assets/theme-golden-candle.webp)"></i><span>暖金烛光<small></small></span></button>
     </div>
     <div class="facts num"><p><b>100</b>张照片</p><p><b>5</b>首音乐</p><p><b>1GB</b>专属空间</p></div>
   </div>
@@ -270,7 +270,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 const scene=document.getElementById('scene')
 document.querySelectorAll('.th').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('.th').forEach(x=>{x.setAttribute('aria-pressed',x===b);x.querySelector('small').textContent=x===b?'当前':''})
-  scene.style.filter=b.dataset.f
+  scene.style.backgroundImage='url('+b.dataset.img+')'
 }))
 </script>
 </body>

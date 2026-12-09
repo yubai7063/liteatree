@@ -37,11 +37,18 @@ function dissolveDuringBurst(material, dissolve) {
       `)
   }
 }
-function needleGeometry(lite) {
+// Needle palettes (TreeConfig.tree.needles). spruce is upstream.
+const NEEDLES={
+  spruce:{ shades:['#10382d','#204e38','#235641','#142f28','#2b614b','#19503b','#3e715c'], frosts:['#5d8473','#809d8c','#bacfbf'], frost:.15 },
+  frost:{ shades:['#1d3a3c','#2c4f50','#36605e','#223f42','#47706c','#2a4a4c','#5d8580'], frosts:['#a9c4c6','#c9dcdc','#eef6f5'], frost:.55 },
+  emerald:{ shades:['#0b4a2e','#14613a','#1a7044','#0d3d27','#22804f','#126040','#2f9460'], frosts:['#5fa27c','#7fbf95','#b5dcc0'], frost:.1 },
+}
+function needleGeometry(lite, variant='spruce') {
   const rng = random(5479)
   const vertices=[], colors=[], wood=[]
-  const shades=['#10382d','#204e38','#235641','#142f28','#2b614b','#19503b','#3e715c'].map(color)
-  const frosts=['#5d8473','#809d8c','#bacfbf'].map(color)
+  const palette=NEEDLES[variant]??NEEDLES.spruce
+  const shades=palette.shades.map(color)
+  const frosts=palette.frosts.map(color)
   const tip = new T.Vector3(), branch = new T.Vector3()
   const stock = new T.CylinderGeometry(.61,1,1,5,1).toNonIndexed()
   const branches = lite ? 17 : 23
@@ -94,7 +101,7 @@ function needleGeometry(lite) {
           const blX=Math.sin(angle)*blade, blZ=-Math.cos(angle)*blade
           vertices.push(xx-blX,yy-.007,zz-blZ,xx+blX,yy+.009,zz+blZ,
             xx+(ox+alongX*.40)*slender,yy+oy*slender,zz+(oz+alongZ*.40)*slender)
-          const frost=oy>.31 && rng()<.15 && u>.49
+          const frost=oy>.31 && rng()<palette.frost && u>.49
           const shade=frost?frosts[Math.floor(rng()*frosts.length)]:spruce
           const value=.52+rng()*.48
           colors.push(spruce.r*.48,spruce.g*.48,spruce.b*.48,
@@ -200,7 +207,13 @@ function curveLine(curve, radius, material, segments=96, sides=5) {
   return new T.Mesh(new T.TubeGeometry(curve,segments,radius,sides,false),material)
 }
 
-function garland(lite) {
+// Garland styles (TreeConfig.decor.garland). warm is upstream.
+const GARLANDS={
+  warm:{ tube:['#f3ad56','#ffad48'], trim:['#dbad72','#ffd89e'], bulbs:['#ffc774','#ffdf9e','#fff0c6','#ff9295','#83ead7'] },
+  candy:{ tube:['#e8473f','#ff3b3b'], trim:['#f4ece4','#fff2ea'], bulbs:['#ff6a63','#fff1e6','#ffffff','#ff9aa0','#8ff0cf'] },
+  ice:{ tube:['#c8d8e6','#9fd0ff'], trim:['#9fb7cc','#d8ecff'], bulbs:['#bfe3ff','#e6f4ff','#ffffff','#9ad0ff','#d6c8ff'] },
+}
+function garland(lite, style) {
   const group=new T.Group()
   const rng=random(36093)
   function location(t, braid=0) {
@@ -214,40 +227,78 @@ function garland(lite) {
   const makeCurve=braid=>new T.CatmullRomCurve3(Array.from({length:420},(_,i)=>location(i/419,braid)))
   const curve=makeCurve(.034)
   const secondary=makeCurve(-.034)
-  const gold=new T.MeshStandardMaterial({color:'#f3ad56',metalness:.64,roughness:.31,emissive:'#ffad48',emissiveIntensity:.79})
-  const champagne=new T.MeshStandardMaterial({color:'#dbad72',metalness:.67,roughness:.34,emissive:'#ffd89e',emissiveIntensity:.40})
+  const gold=new T.MeshStandardMaterial({metalness:.64,roughness:.31,emissiveIntensity:.79})
+  const champagne=new T.MeshStandardMaterial({metalness:.67,roughness:.34,emissiveIntensity:.40})
   const segments=lite?490:720
   group.add(curveLine(curve,.019,gold,segments,5),curveLine(secondary,.012,champagne,segments,5))
   const bulbs=[]
-  const colors=['#ffc774','#ffdf9e','#fff0c6','#ff9295','#83ead7'].map(color)
   const count=lite?218:326
+  const tintOf=i=>{
+    const accent=i%11===4 || i%11===8, glint=i%23===0
+    return { index:glint?2:accent?(i%2?3:4):i%3===0?1:0, gain:glint?1.78:1.39 }
+  }
   for(let i=0;i<count;i++) {
     const progress=i/(count-1)
     const pos=(i%3===0?secondary:curve).getPointAt(progress)
     const accent=i%11===4 || i%11===8
     const glint=i%23===0
-    const tint=colors[glint?2:accent?(i%2?3:4):i%3===0?1:0]
-    bulbs.push({position:pos.toArray(),drift:[0,0,0],color:tint.clone().multiplyScalar(glint?1.78:1.39).toArray(),
+    bulbs.push({position:pos.toArray(),drift:[0,0,0],color:[0,0,0],
       seed:rng(),size:glint?21:accent?11.6:8.1+rng()*3.8,kind:glint?.85:accent?.10:0})
   }
   const points=makePoints(bulbs,true)
   group.add(points)
-  return { group, points }
+  function update(name) {
+    const look=GARLANDS[name]??GARLANDS.warm
+    gold.color.set(look.tube[0]); gold.emissive.set(look.tube[1])
+    champagne.color.set(look.trim[0]); champagne.emissive.set(look.trim[1])
+    const colors=look.bulbs.map(color), attribute=points.geometry.getAttribute('color')
+    for(let i=0;i<count;i++) {
+      const {index,gain}=tintOf(i)
+      const c=colors[index].clone().multiplyScalar(gain)
+      attribute.setXYZ(i,c.r,c.g,c.b)
+    }
+    attribute.needsUpdate=true
+  }
+  update(style)
+  return { group, points, update }
 }
 
-function star() {
+// Toppers (TreeConfig.tree.topper): an outline fanned out from a front and a
+// back point, like the upstream star. star is upstream.
+const TOPPERS={
+  star:{ rim:'#ffb453', highlight:'#fff0bf', body:'#ffd48c', emissive:'#ff9d47', glow:'#ffc77d', lamp:'#ffc179',
+    outline:()=>Array.from({length:10},(_,i)=>{
+      const a=Math.PI/2+i*TAU/10, r=i%2?.425:.985
+      return [Math.cos(a)*r,Math.sin(a)*r,0]
+    }) },
+  snowflake:{ rim:'#8fcaff', highlight:'#f2fbff', body:'#dff1ff', emissive:'#6fb8ff', glow:'#bfe6ff', lamp:'#bfe2ff',
+    outline:()=>{
+      const points=[]
+      for(let arm=0;arm<6;arm++) {
+        const a=Math.PI/2+arm*TAU/6, side=TAU/24
+        for(const [r,da] of [[.16,-side*2],[.42,-.07],[.74,-.4],[.6,-.06],[1.04,0],[.6,.06],[.74,.4],[.42,.07]])
+          points.push([Math.cos(a+da)*r,Math.sin(a+da)*r,0])
+      }
+      return points
+    } },
+  heart:{ rim:'#ff6f86', highlight:'#ffe3e8', body:'#ffb0bc', emissive:'#ff4f6c', glow:'#ffa8b6', lamp:'#ff9fb0',
+    outline:()=>Array.from({length:28},(_,i)=>{
+      const t=i/28*TAU
+      const x=16*Math.pow(Math.sin(t),3), y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)
+      return [x/17,(y+2)/17,0]
+    }) },
+}
+function star(type='star') {
+  const look=TOPPERS[type]??TOPPERS.star
   const group=new T.Group()
   group.position.y=startY+height+.57
   const geom=new T.BufferGeometry()
   const vertices=[], colors=[]
-  const rim=color('#ffb453').multiplyScalar(1.52), highlight=color('#fff0bf').multiplyScalar(2.8)
+  const rim=color(look.rim).multiplyScalar(1.52), highlight=color(look.highlight).multiplyScalar(2.8)
   const center=[0,0,.29], back=[0,0,-.29]
-  const tips=Array.from({length:10},(_,i)=>{
-    const a=Math.PI/2+i*TAU/10, r=i%2?.425:.985
-    return [Math.cos(a)*r,Math.sin(a)*r,0]
-  })
-  for(let i=0;i<10;i++) {
-    const a=tips[i], b=tips[(i+1)%10]
+  const tips=look.outline(), n=tips.length
+  for(let i=0;i<n;i++) {
+    const a=tips[i], b=tips[(i+1)%n]
     vertices.push(...center,...a,...b,...back,...b,...a)
     const face=i%2?rim:highlight
     colors.push(...face.toArray(),...highlight.toArray(),...rim.toArray(),
@@ -256,11 +307,11 @@ function star() {
   geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geom.computeVertexNormals()
-  const material=new T.MeshStandardMaterial({color:'#ffd48c',vertexColors:true,emissive:'#ff9d47',emissiveIntensity:.87,
+  const material=new T.MeshStandardMaterial({color:look.body,vertexColors:true,emissive:look.emissive,emissiveIntensity:.87,
     metalness:.45,roughness:.24,side:T.DoubleSide})
   const mesh=new T.Mesh(geom,material)
-  const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color('#ffc77d').multiplyScalar(.86).toArray(),seed:.4,size:104,kind:.74}])
-  const lamp=new T.PointLight('#ffc179',13,12,2)
+  const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color(look.glow).multiplyScalar(.86).toArray(),seed:.4,size:104,kind:.74}])
+  const lamp=new T.PointLight(look.lamp,13,12,2)
   group.add(mesh,glow,lamp)
   return { group,mesh,glow,lamp }
 }
@@ -403,7 +454,7 @@ function decorations(lite) {
 
 export function makeTree(lite, config) {
   const tree=new T.Group(), body=new T.Group()
-  const branch=needleGeometry(lite)
+  let branch=needleGeometry(lite,config.needles)
   const needleMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide,envMapIntensity:.72})
   const wood=new T.MeshStandardMaterial({color:'#433327',roughness:.93})
   const branchWood=wood.clone()
@@ -411,11 +462,13 @@ export function makeTree(lite, config) {
   dissolveDuringBurst(needleMaterial,dissolve)
   dissolveDuringBurst(branchWood,dissolve)
   const foliage=new T.Group()
-  foliage.add(new T.Mesh(branch.branches,branchWood),new T.Mesh(branch.needles,needleMaterial))
+  const branchMesh=new T.Mesh(branch.branches,branchWood), needleMesh=new T.Mesh(branch.needles,needleMaterial)
+  foliage.add(branchMesh,needleMesh)
   const trunk=new T.Mesh(new T.CylinderGeometry(.13,.28,2.55,9),wood)
   trunk.position.y=startY+.68
   body.add(trunk,foliage)
-  const bulbs=garland(lite), topper=star(), jewelry=decorations(lite)
+  const bulbs=garland(lite,config.garland), jewelry=decorations(lite)
+  let topper=star(config.topper)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
   let particles, previous
@@ -426,6 +479,20 @@ export function makeTree(lite, config) {
       tree.add(particles)
     }
     if(!previous || ['boxes','bells','box1','box2','bellColor'].some(key=>previous[key]!==settings[key])) jewelry.update(settings)
+    if(previous && previous.needles!==settings.needles) {
+      const old=branch
+      branch=needleGeometry(lite,settings.needles)
+      branchMesh.geometry=branch.branches
+      needleMesh.geometry=branch.needles
+      old.branches.dispose(); old.needles.dispose()
+    }
+    if(previous && previous.garland!==settings.garland) bulbs.update(settings.garland)
+    if(previous && previous.topper!==settings.topper) {
+      body.remove(topper.group)
+      topper.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
+      topper=star(settings.topper)
+      body.add(topper.group)
+    }
     previous={...settings}
   }
   update(config)

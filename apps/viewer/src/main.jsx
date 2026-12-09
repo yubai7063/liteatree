@@ -14,14 +14,19 @@ import './styles.css'
 async function loadConfig() {
   if(window.__TREE__)return window.__TREE__
   if(import.meta.env.DEV) {
-    const name=new URLSearchParams(location.search).get('fixture')||'default'
+    const name=params.get('fixture')||'default'
     const response=await fetch('/fixtures/'+encodeURIComponent(name)+'.json')
     if(response.ok)return response.json()
   }
   return {}
 }
 
-const lite=new URLSearchParams(location.search).has('lite')
+const params=new URLSearchParams(location.search)
+// Preview mode: embedded in the console iframe (same origin), config arrives by postMessage.
+const preview=params.has('preview')
+// Low-end devices get the upstream lite path automatically; ?lite forces it, ?full disables it.
+const lite=params.has('lite') || (!params.has('full') && (
+  (navigator.hardwareConcurrency>0 && navigator.hardwareConcurrency<=4) || (navigator.deviceMemory>0 && navigator.deviceMemory<=2)))
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const mediaUrl=(assetId,size)=>'/media/'+encodeURIComponent(assetId)+'/'+size
 const trackUrl=track=>track.assetId==='default'
@@ -92,8 +97,8 @@ function Help() {
 
 function App({ config }) {
   const { text, audio:{tracks} }=config
-  const [intro,setIntro]=useState(true)
-  const [revealing,setRevealing]=useState(false)
+  const [intro,setIntro]=useState(!preview)
+  const [revealing,setRevealing]=useState(preview)
   const [panel,setPanel]=useState(null)
   const [mode,setMode]=useState('tree')
   const [tracking,setTracking]=useState(false)
@@ -112,7 +117,7 @@ function App({ config }) {
     let cancelled=false
     loadScene().then(({createWorld})=>{
       if(cancelled)return
-      world.current=createWorld(view.current,config,{mode:'view',lite,hand,audio:level,onStatus:setStatus,resolveAsset:mediaUrl})
+      world.current=createWorld(view.current,config,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,resolveAsset:mediaUrl})
       world.current.setMode(mode)
     }).catch(error=>{
       if(cancelled)return
@@ -133,7 +138,7 @@ function App({ config }) {
   return <div className="app" data-lite={lite} onPointerDownCapture={event=>{
     if(!event.target.closest('[data-sound-toggle]'))sound.unlock()
   }}>
-    <audio ref={sound.element} src={track?trackUrl(track):undefined} preload="auto" loop={tracks.length===1}
+    <audio ref={sound.element} src={track&&!preview?trackUrl(track):undefined} preload="auto" loop={tracks.length===1}
       onEnded={()=>setTrackIndex(index=>(index+1)%tracks.length)}/>
     <div className="world" ref={view}/>
     {revealing&&<>
@@ -186,8 +191,27 @@ function App({ config }) {
   </div>
 }
 
+// Messages: parent → {type:'tree:config', config}; viewer → {type:'tree:ready'} and
+// {type:'tree:invalid'} when a config fails validation (defaults are kept then).
+function usePreviewMessages(setConfig) {
+  useEffect(()=>{
+    if(!preview || window.parent===window)return
+    const receive=event=>{
+      if(event.origin!==location.origin || event.source!==window.parent)return
+      if(event.data?.type!=='tree:config')return
+      const result=safeResolveConfig(event.data.config)
+      if(result.ok)setConfig(result.config)
+      else window.parent.postMessage({type:'tree:invalid'},location.origin)
+    }
+    window.addEventListener('message',receive)
+    window.parent.postMessage({type:'tree:ready'},location.origin)
+    return ()=>window.removeEventListener('message',receive)
+  },[])
+}
+
 function Root() {
   const [config,setConfig]=useState(null)
+  usePreviewMessages(setConfig)
   useEffect(()=>{
     loadConfig().then(raw=>{
       const result=safeResolveConfig(raw)

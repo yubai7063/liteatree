@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Dev-only harness for the console preview protocol (not shipped by the server). -->
+<html lang="zh-CN">
+<meta charset="utf-8" />
+<title>Preview harness</title>
+<style>
+  body { margin: 0; background: #071420; color: #e3e9e5; font: 14px system-ui; display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+  nav { display: flex; gap: 8px; padding: 10px; flex-wrap: wrap; }
+  button { padding: 6px 12px; background: #142633; color: inherit; border: 1px solid #3a5060; border-radius: 6px; cursor: pointer; }
+  iframe { border: 0; width: 100%; height: 100%; }
+</style>
+<nav id="nav"></nav>
+<iframe id="frame" src="/?preview"></iframe>
+<script>
+  const frame = document.getElementById('frame')
+  const send = config => frame.contentWindow.postMessage({ type: 'tree:config', config }, location.origin)
+  const presets = {
+    '极光雪山': { version: 1, theme: 'aurora-peaks' },
+    '星空静夜': { version: 1, theme: 'starry-night' },
+    '暮色小镇': { version: 1, theme: 'twilight-town' },
+    '暖金烛光': { version: 1, theme: 'golden-candle' },
+    '改颜色（实时）': { version: 1, theme: 'aurora-peaks', tree: { primary: '#9ad8ff' }, effects: { bloom: 0.6 }, terrain: { fog: { color: '#3a1b2b' } } },
+    '无效配置': { version: 1, tree: { primary: 'red' } },
+  }
+  for (const [label, config] of Object.entries(presets)) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = () => send(config)
+    document.getElementById('nav').append(button)
+  }
+  window.log = []
+  addEventListener('message', event => { if (event.source === frame.contentWindow) window.log.push(event.data.type) })
+</script>
+</html>

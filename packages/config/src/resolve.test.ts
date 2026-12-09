@@ -10,6 +10,20 @@ describe('TreeConfig', () => {
     for (const theme of THEMES) expect(resolveConfig({ theme }).theme).toBe(theme)
   })
 
+  it('themes produce distinct scenes', () => {
+    const scenes = THEMES.map(theme => {
+      const c = resolveConfig({ theme })
+      return JSON.stringify([c.sky, c.terrain.type, c.tree.topper, c.decor.garland])
+    })
+    expect(new Set(scenes).size).toBe(THEMES.length)
+  })
+
+  it('user overrides win over the theme preset', () => {
+    const config = resolveConfig({ theme: 'golden-candle', tree: { topper: 'star' } })
+    expect(config.tree.topper).toBe('star')
+    expect(config.sky.type).toBe('gradient')
+  })
+
   it('empty overrides give the defaults', () => {
     expect(resolveConfig()).toEqual(DEFAULT_CONFIG)
   })

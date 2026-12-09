@@ -198,7 +198,8 @@ TreeConfig {
 - 对外 API：`createWorld(el, config, { mode: 'view' | 'preview' })`、`world.apply(config)`、`world.dispose()`。
 - 相册改为先加载缩略图，点击后再加载大图。
 - **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
-- **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。
+- **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场页、不播放音乐。
+- **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；`?lite` 强制开启，`?full` 强制关闭。
 - 删除原项目的 `?gift` 分享功能、IndexedDB 存储和设置面板。
 
 ---
