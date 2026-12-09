@@ -3,14 +3,21 @@ import type { TreeConfig } from './schema'
 // Values mirror upstream aurora-noel @4db1dd0 so the default config
 // reproduces the original look (ARCHITECTURE §15, P0).
 export const DEFAULT_CONFIG: TreeConfig = {
-  version: 1,
+  version: 2,
   theme: 'aurora-peaks',
+  // Raw shader values ×255 (renderer sky.js). The aurora preset with the upstream colours; the other layers' colours
+  // are what they show when switched on. The moon follows the real lunar phase of the visitor's day.
   sky: {
-    type: 'aurora',
-    // Raw shader values ×255 (see renderer sky.js): horizon, zenith,
-    // aurora low (or horizon glow for 'gradient'), aurora high, aurora violet, stars
-    colors: ['#0b2231', '#030711', '#03734f', '#13e69c', '#61189e', '#94c2ff'],
-    starDensity: 0.5,
+    horizon: '#0b2231',
+    zenith: '#030711',
+    stars: { enabled: true, density: 0.4, brightness: 0.35, size: 0.3, color: '#94c2ff', twinkle: false, twinkleSpeed: 0.4 },
+    // low, high, violet
+    aurora: { enabled: true, intensity: 0.5, height: 0.5, colors: ['#03734f', '#13e69c', '#61189e'] },
+    // core, glow, dust edge
+    milkyWay: { enabled: false, intensity: 0.5, tilt: 0.75, colors: ['#1b2c55', '#3a5a9a', '#3b2a70'] },
+    // horizon, band above it, upper tint
+    glow: { enabled: false, intensity: 0.5, height: 0.5, colors: ['#3a6a7a', '#5a9ab0', '#2a2a6a'] },
+    moon: { enabled: true },
   },
   terrain: {
     type: 'mountains',

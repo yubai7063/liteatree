@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "theme": "aurora-peaks",
   "tree": { "primary": "#9ad8ff", "accent": "#f7a8ff", "particles": 4000 },
   "decor": { "boxes": 120, "bells": 300, "boxColors": ["#2b4f8f", "#e9e2c9"], "bellColor": "#d9e6f2" },

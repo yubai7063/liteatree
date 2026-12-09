@@ -160,9 +160,14 @@
 
 ```ts
 TreeConfig {
-  version: 1
+  version: 2
   theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle'
-  sky:     { type: 'aurora' | 'starfield' | 'gradient', colors: string[], starDensity: number }
+  sky:     { horizon, zenith,                                      // 底色
+             stars:    { enabled, density, brightness, size, color, twinkle, twinkleSpeed },
+             aurora:   { enabled, intensity, height, colors: [低, 高, 紫] },
+             milkyWay: { enabled, intensity, tilt,   colors: [雾, 核心, 尘埃] },
+             glow:     { enabled, intensity, height, colors: [天边, 光带, 上方] },
+             moon:     { enabled } }                               // 滑块都是 0..1
   terrain: { type: 'mountains' | 'forest' | 'town' | 'none', palette: string[], fog: { color, near, far } }
   tree:    { primary, accent, needles: 'spruce' | 'frost' | 'emerald', particles: number,
              topper: 'star' | 'snowflake' | 'heart' }
@@ -175,6 +180,10 @@ TreeConfig {
   audio:   { tracks: [{ assetId | 'default', title }] }
 }
 ```
+
+**天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
+
+**版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
 
 站点级设置（不属于 TreeConfig）：子域名、访问密码、是否开启访问统计（**默认关闭**）。
 
@@ -194,7 +203,7 @@ TreeConfig {
 
 - 把原项目写死在代码里的颜色和参数（`sky.js` 的 GLSL、`drawTerrain`、`scene.js` 的雾和灯光、`tree.js` 的针叶/灯串/星星、`gallery.js` 的相框材质）全部改成由 TreeConfig 驱动。
   - **可以实时生效的参数**（颜色、雾、辉光、雪量）改成 uniform 或材质属性，修改后立即更新。
-  - **需要重建的参数**（天空类型、地形类型、粒子数、树顶装饰）改变时，销毁并重建对应的 mesh。
+  - **需要重建的参数**（地形类型、粒子数、树顶装饰）改变时，销毁并重建对应的 mesh。
 - 天空和地形改成插拔式模块，每个模块实现同一个接口：`{ object, update(cfg), tick(t), dispose() }`。
 - 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto })`、`world.apply(config)`、`world.setPaused(paused)`、`world.dispose()`。
 - 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
