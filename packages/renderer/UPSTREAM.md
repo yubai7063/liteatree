@@ -30,3 +30,7 @@ Dropped (ARCHITECTURE §9): `share.js`, `?gift` links, Netlify/Cloudflare functi
 - `scene.js`: the cool hemisphere and key lights follow `sky.colors[5]` (star tint).
 
 Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours (cranberry, ivory, glass), gallery frame materials, the moon.
+
+## Fonts
+
+Upstream named DM Sans first in the viewer's font stack but never shipped it, so browsers fell back to system fonts. `apps/viewer/public/fonts/dm-sans.woff2` is now bundled (Latin subset, variable weight, from `@fontsource-variable/dm-sans` 5.3.1, OFL; licence in `OFL-DM-Sans.txt`) and is the viewer's default face. CJK text still uses the system fonts. `noto-serif-headline.woff2` came from upstream and is not referenced.
