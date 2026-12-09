@@ -121,7 +121,7 @@ export function makeGallery(reduce, renderer) {
   const ray = new T.Raycaster()
   const pointer = new T.Vector2(), anchor = new T.Vector2()
   const releasePoint = new T.Vector2()
-  const desired = new T.Vector3(), preview = new T.Vector3()
+  const desired = new T.Vector3(), preview = new T.Vector3(), projected = new T.Vector3()
   const facing = new T.Quaternion(), desiredRotation = new T.Quaternion(), pitch = new T.Quaternion()
   const up = new T.Vector3(0, 1, 0)
   const envMap = frameEnvironment(renderer)
@@ -195,6 +195,21 @@ export function makeGallery(reduce, renderer) {
     return results[0]?.object.userData.id ?? null
   }
 
+  function nearestCard(camera, x, y) {
+    let best = null, bestDist = Infinity
+    root.updateWorldMatrix(true, false)
+    for (const card of cards.values()) {
+      card.group.getWorldPosition(projected).project(camera)
+      if (projected.z > 1) continue
+      const dist = Math.hypot(projected.x - x, projected.y - y)
+      if (dist < bestDist) {
+        bestDist = dist
+        best = card.id
+      }
+    }
+    return best ?? cards.keys().next().value ?? null
+  }
+
   // Touch: the first tap pulls a card close, a second tap on that card asks to open it.
   // Returns { hit, open } where open is the card id to open full-screen, or null.
   function tap(camera, x, y) {
@@ -245,10 +260,13 @@ export function makeGallery(reduce, renderer) {
       const nearAnchor = anchor.distanceTo(pointer) < .2
       if (!nearAnchor || holdClock - lastHitAt > .18) hovered = null
     }
-    if (input.pinch && hovered && !grabbed) {
-      grabbed = hovered
-      grabbedByHand = Boolean(input.hand)
-      pinchLostAt = null
+    if (input.pinch && !grabbed) {
+      const pick = hovered || (input.hand ? nearestCard(camera, input.x, input.y) : null)
+      if (pick) {
+        grabbed = pick
+        grabbedByHand = Boolean(input.hand)
+        pinchLostAt = null
+      }
     }
     const selection = tapped || grabbed || hovered
     if (selection && selection !== selected && !reduce) cards.get(selection).flipTime = 0

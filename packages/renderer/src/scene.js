@@ -199,6 +199,8 @@ export function createWorld(element, initialConfig, options={}) {
     composer.addPass(output)
   }
   let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false
+  let assemble=(reduce || options.mode==='preview')?1:0
+  let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
   const press={x:0,y:0,at:0}
@@ -286,12 +288,29 @@ export function createWorld(element, initialConfig, options={}) {
       : mouse
     const handBurst=current.present && (current.gesture==='pinch'||current.gesture==='open')
     const burst=mouse.pinch || handBurst
+    if(current.present && current.gesture==='open' && !mouse.pinch) {
+      if(!handOpen) { handOpen=true; lastHandX=current.x }
+      else {
+        const dx=current.x-lastHandX
+        lastHandX=current.x
+        handSpinTarget+=dx*Math.PI*2.5
+      }
+    } else {
+      handOpen=false
+    }
+    const nextSpin=fit(handSpinCurrent,handSpinTarget,10,dt)
+    tree.root.rotation.y+=nextSpin-handSpinCurrent
+    handSpinCurrent=nextSpin
     spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
     if(burst && spread>.999)spread=1
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce})
+    if(assemble<1) assemble=Math.min(1,assemble+dt/3.4)
+    const galleryReveal=T.MathUtils.smoothstep(assemble,.72,1)
+    gallery.root.visible=galleryReveal>.001
+    gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
+    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,assemble})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
