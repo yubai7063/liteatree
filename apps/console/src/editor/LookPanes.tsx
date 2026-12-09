@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, Heart, Palette, Snowflake, Star } from 'lucide-react'
-import { applyTheme, LIMITS, THEME_LABELS, THEMES, type ThemeId, type TreeConfig } from '@tree/config'
+import {
+  applySkyPreset, applyTheme, LIMITS, matchSkyPreset, moonPhase, SKY_PRESET_LABELS, SKY_PRESETS, THEME_LABELS, THEMES,
+  type SkyConfig, type ThemeId, type TreeConfig,
+} from '@tree/config'
 import auroraPeaks from '@tree/ui/assets/tree-desktop.webp'
 import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
-import { Dialog, Seg } from '../ui/kit'
-import { accents, boxColors, primaries, same, SKY_ACCENT_LABEL, skyAccents, type Swatch } from './palettes'
+import { Dialog, Seg, Switch } from '../ui/kit'
+import { accents, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
 
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
@@ -74,23 +77,82 @@ function Range({ label, value, min, max, step, display, onChange }: {
 
 const level = (v: number, names: string[]) => names[Math.min(names.length - 1, Math.floor(v * names.length))]!
 
+/** One sky layer: a switch, and its controls while it is on. */
+function Layer({ title, hint, on, onToggle, children }: {
+  title: string; hint?: string; on: boolean; onToggle?: (on: boolean) => void; children?: ReactNode
+}) {
+  return (
+    <div className="layer">
+      <div className="row">
+        <div className="t"><span>{title}</span>{hint && <span className="hint">{hint}</span>}</div>
+        {onToggle && <Switch label={title} checked={on} onChange={onToggle} />}
+      </div>
+      {on && children}
+    </div>
+  )
+}
+
+const MOON_NAMES = ['新月', '蛾眉月', '上弦月', '盈凸月', '满月', '亏凸月', '下弦月', '残月']
+const moonName = ({ phase }: { phase: number }) => MOON_NAMES[Math.round(phase * 8) % 8]!
+const tiltName = (t: number) => (t < 0.4 ? '左高右低' : t > 0.6 ? '左低右高' : '水平')
+const STRENGTH = ['淡', '适中', '浓']
+
+function SkyLayers({ config, edit }: PaneProps) {
+  const { sky } = config
+  const preset = matchSkyPreset(sky)
+  const set = <K extends 'stars' | 'aurora' | 'milkyWay' | 'glow' | 'moon'>(key: K, patch: Partial<SkyConfig[K]>) =>
+    edit(c => ({ ...c, sky: { ...c.sky, [key]: { ...(c.sky[key] as object), ...patch } } }))
+  const range = <K extends 'stars' | 'aurora' | 'milkyWay' | 'glow'>(key: K, field: keyof SkyConfig[K] & string, label: string, display: (v: number) => string) => {
+    const value = sky[key][field] as number
+    return <Range label={label} value={value} min={0} max={1} step={0.01} display={display(value)}
+      onChange={v => set(key, { [field]: v } as Partial<SkyConfig[K]>)} />
+  }
+  return <>
+    <div className="field">
+      <span className="label">预设{preset === null && <span className="hint">　已微调，选一个预设可以重新填入</span>}</span>
+      <Seg label="天空预设" value={preset ?? 'custom'} onChange={id => edit(c => ({ ...c, sky: applySkyPreset(c.sky, id as typeof SKY_PRESETS[number]) }))}
+        options={SKY_PRESETS.map(id => ({ value: id, label: SKY_PRESET_LABELS[id] }))} />
+    </div>
+    <Layer title="星星" on={sky.stars.enabled} onToggle={enabled => set('stars', { enabled })}>
+      {range('stars', 'density', '数量', v => level(v, ['稀疏', '适中', '繁密', '满天']))}
+      {range('stars', 'brightness', '亮度', v => level(v, ['暗淡', '柔和', '明亮', '耀眼']))}
+      {range('stars', 'size', '大小', v => level(v, ['细小', '适中', '较大', '硕大']))}
+      <Swatches label="星光颜色" list={starColors(config)} value={sky.stars.color} onChange={color => set('stars', { color })} />
+      <div className="row">
+        <div className="t"><span className="label">随机闪烁</span><span className="hint">每颗星按自己的节奏忽明忽暗</span></div>
+        <Switch label="随机闪烁" checked={sky.stars.twinkle} onChange={twinkle => set('stars', { twinkle })} />
+      </div>
+      {sky.stars.twinkle && range('stars', 'twinkleSpeed', '闪烁频率', v => level(v, ['缓慢', '适中', '轻快']))}
+    </Layer>
+    <Layer title="极光" on={sky.aurora.enabled} onToggle={enabled => set('aurora', { enabled })}>
+      <Swatches label="极光颜色" list={skyLayerColors(config, 'aurora')} value={sky.aurora.colors} onChange={colors => set('aurora', { colors })} />
+      {range('aurora', 'intensity', '强度', v => level(v, STRENGTH))}
+      {range('aurora', 'height', '高度', v => level(v, ['低', '中', '高']))}
+    </Layer>
+    <Layer title="银河" on={sky.milkyWay.enabled} onToggle={enabled => set('milkyWay', { enabled })}>
+      <Swatches label="银河颜色" list={skyLayerColors(config, 'milkyWay')} value={sky.milkyWay.colors} onChange={colors => set('milkyWay', { colors })} />
+      {range('milkyWay', 'intensity', '强度', v => level(v, STRENGTH))}
+      {range('milkyWay', 'tilt', '走向', tiltName)}
+    </Layer>
+    <Layer title="渐变天边" on={sky.glow.enabled} onToggle={enabled => set('glow', { enabled })}>
+      <Swatches label="天边颜色" list={skyLayerColors(config, 'glow')} value={sky.glow.colors} onChange={colors => set('glow', { colors })} />
+      {range('glow', 'intensity', '强度', v => level(v, STRENGTH))}
+      {range('glow', 'height', '高度', v => level(v, ['低', '中', '高']))}
+    </Layer>
+    <Layer title="月亮" hint={`按访客打开页面当天（北京时间）的真实月相显示。今天是${moonName(moonPhase())}。`}
+      on={sky.moon.enabled} onToggle={enabled => set('moon', { enabled })} />
+  </>
+}
+
 export function ScenePane({ config, edit }: PaneProps) {
-  const { sky, terrain, weather, effects } = config
+  const { terrain, weather, effects } = config
   return <>
     <h3>场景</h3>
     <p className="lede">天空、远景和天气。</p>
     <section className="grp">
       <h4>天空</h4>
-      <Seg label="天空类型" value={sky.type} onChange={type => edit(c => ({ ...c, sky: { ...c.sky, type } }))}
-        options={[{ value: 'aurora', label: '极光' }, { value: 'starfield', label: '星空' }, { value: 'gradient', label: '渐变' }]} />
-      <Swatches label={SKY_ACCENT_LABEL[sky.type]} list={skyAccents(config)} value={sky.colors.slice(2, 5)}
-        onChange={([a, b, c3]) => edit(c => {
-          const colors = [...c.sky.colors]
-          colors[2] = a; colors[3] = b; colors[4] = c3
-          return { ...c, sky: { ...c.sky, colors } }
-        })} />
-      <Range label="星星" value={sky.starDensity} min={0} max={1} step={0.05} display={level(sky.starDensity, ['稀疏', '适中', '繁密'])}
-        onChange={starDensity => edit(c => ({ ...c, sky: { ...c.sky, starDensity } }))} />
+      <p className="hint">星星、极光、银河和渐变天边可以同时打开，叠在一起。</p>
+      <SkyLayers config={config} edit={edit} />
     </section>
     <section className="grp">
       <h4>远景</h4>
