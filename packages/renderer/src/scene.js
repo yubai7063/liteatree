@@ -306,8 +306,8 @@ export function createWorld(element, initialConfig, options={}) {
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/3.4)
-    const galleryReveal=T.MathUtils.smoothstep(assemble,.72,1)
+    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
+    const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
     tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,assemble})
