@@ -38,6 +38,12 @@ Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours
 - The moon is a lit sphere whose sun direction follows `moonPhase()` from `@tree/config/moon` (the upstream moon was a fixed crescent). `moon.enabled` hides it.
 - `scene.js`: the cool lights follow `sky.stars.color`.
 
+## Burst ball and stardust mix (2026-12-10)
+
+- Burst (hold to bloom) and star-float: upstream scattered the stardust over a flattened 22 × 12.9 × 13 ellipsoid that `scene.js` squeezed further on narrow screens (`burstWidth`), a flat disc on desktop and a tall sliver on phones. Ported from aurora-noel b98beb8 / adead90: a `sphere` attribute holds an offset in a ball centred on the tree (`burstCenterY`); about 68% of the particles form a dense core (radius `burstCore`), the rest a sparse outer shell out to `burstRadius`. `scene.js` sizes both from the camera distance and the visible half extents in `resize()`; phones use their own factors because the viewer frames the tree high under the message (no `portraitFit` here). Burst brightness gain 1.38 → 0.62 and point growth 3.8 + 5.1·s² → 1.6 + 3·s², so the denser ball keeps its colours. Baubles and boxes burst into the ball's middle layer; photos do not burst.
+- The old ellipsoid (`introTarget`) still seeds the intro vortex (particle `drift`, ornaments' swirl), so the opening is unchanged.
+- Stardust mix: the primary now has a switch, share and brightness like the accent (`stardustShares` in `@tree/config/stardust`).
+
 ## Fonts
 
 Upstream named DM Sans first in the viewer's font stack but never shipped it, so browsers fell back to system fonts. `apps/viewer/public/fonts/dm-sans.woff2` is now bundled (Latin subset, variable weight, from `@fontsource-variable/dm-sans` 5.3.1, OFL; licence in `OFL-DM-Sans.txt`) and is the viewer's default face. CJK text still uses the system fonts. `noto-serif-headline.woff2` came from upstream and is not referenced.

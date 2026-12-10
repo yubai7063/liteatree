@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./moon": "./src/moon.ts" },
+  "exports": { ".": "./src/index.ts", "./moon": "./src/moon.ts", "./stardust": "./src/stardust.ts" },
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc -p ."

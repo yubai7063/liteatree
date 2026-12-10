@@ -29,6 +29,11 @@ export const DEFAULT_CONFIG: TreeConfig = {
   tree: {
     primary: '#ffd98a',
     accent: '#ff5964',
+    // Upstream gave the primary 62% of the stardust; with the accent's 35% beside it that fell to 49%.
+    // The default lifts it to 55% and brightens it; brightness 0 is the upstream primary.
+    primaryEnabled: true,
+    primaryShare: 0.55,
+    primaryBrightness: 0.4,
     // Upstream gave the accent 18% of the stardust at the primary's brightness (accentBrightness 0).
     accentEnabled: true,
     accentShare: 0.35,
@@ -37,6 +42,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     particles: 6000,
     topper: 'star',
     rotate: { enabled: true, speed: 0.5 },
+    assemble: true,
   },
   decor: {
     boxes: 220,

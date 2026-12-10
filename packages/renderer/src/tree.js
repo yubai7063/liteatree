@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { random } from './random'
+import { stardustShares } from '@tree/config/stardust'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 const TAU = Math.PI * 2
@@ -12,12 +13,26 @@ const up = new T.Vector3(0, 1, 0)
 
 function widthAt(t) { return radius * Math.pow(Math.max(0, 1-t), .82) * (.85+.15*Math.min(1,t*10)) }
 
-function burstTarget(rng) {
+// The upstream flattened ellipsoid (22 x 12.9 x 13). It now only seeds the intro vortex (drift and the
+// ornaments' swirl), which was tuned against it; the burst itself uses burstTarget below.
+function introTarget(rng) {
   const yaw=rng()*TAU
   const vertical=rng()*2-1
   const reach=Math.pow(rng(),.36)
   const horizontal=Math.sqrt(1-vertical*vertical)*reach
   return new T.Vector3(Math.cos(yaw)*horizontal*22,1.5+vertical*reach*12.9,Math.sin(yaw)*horizontal*13)
+}
+
+// Burst shape: a ball of light centred on the tree (aurora-noel b98beb8 / adead90). Returns an offset in the
+// unit ball; scene.js sizes it to the screen. Length 0..1 lands in the dense core (radius burstCore), 1..2 in
+// the sparse outer shell (burstCore..burstRadius). inner/outer bias the radial spread toward the surface.
+const burstCenterY = startY + height * .5
+function burstTarget(rng, inner = .28, outer = 1) {
+  const yaw=rng()*TAU
+  const vertical=rng()*2-1
+  const horizontal=Math.sqrt(1-vertical*vertical)
+  const reach=(inner+(outer-inner)*Math.pow(rng(),.42))*(.94+rng()*.12)
+  return new T.Vector3(Math.cos(yaw)*horizontal*reach,vertical*reach,Math.sin(yaw)*horizontal*reach)
 }
 
 function dissolveDuringBurst(material, dissolve) {
@@ -124,12 +139,15 @@ const pointVertex=`
   uniform float time;
   uniform float spread;
   uniform float floating;
-  uniform float burstWidth;
+  uniform float burstRadius;
+  uniform float burstCore;
+  uniform vec3 burstCenter;
   uniform float pixels;
   uniform float audio;
   uniform float garland;
   uniform float assemble;
   attribute vec3 drift;
+  attribute vec4 sphere;
   attribute vec3 color;
   attribute float seed;
   attribute float size;
@@ -139,8 +157,11 @@ const pointVertex=`
   varying float vBurst;
   void main(){
     float s=seed*6.283185;
-    vec3 target=position+drift;
-    target.xz*=burstWidth;
+    // sphere.w 1: burst into the ball (length 0..1 core, 1..2 outer shell); 0: stay at position+drift.
+    float reach=length(sphere.xyz);
+    vec3 heading=reach>0.?sphere.xyz/reach:vec3(0.);
+    float sphereRadius=reach<=1.?reach*burstCore:mix(burstCore,burstRadius,reach-1.);
+    vec3 target=mix(position+drift,burstCenter+heading*sphereRadius,sphere.w);
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
@@ -161,10 +182,10 @@ const pointVertex=`
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
     float garlandFade=mix(1.,smoothstep(.64,.95,assemble),garland);
-    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst)*(1.+vortex*.65)*garlandFade;
+    vColor=color*(sparkle+audio*.35)*(1.+.62*vBurst)*(1.+vortex*.65)*garlandFade;
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    float sparkSize=size+vBurst*(3.8+5.1*seed*seed)+vortex*(1.8+2.6*seed);
+    float sparkSize=size+vBurst*(1.6+3.*seed*seed)+vortex*(1.8+2.6*seed);
     gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.);
     gl_Position=projectionMatrix*mv;
   }
@@ -187,10 +208,11 @@ const pointFragment=`
 `
 export function makePoints(rows, garland=false) {
   const geometry=new T.BufferGeometry()
-  for(const [name,size] of [['position',3],['drift',3],['color',3],['seed',1],['size',1],['kind',1]]) {
-    geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]),size))
+  for(const [name,size] of [['position',3],['drift',3],['sphere',4],['color',3],['seed',1],['size',1],['kind',1]]) {
+    geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]??Array(size).fill(0)),size))
   }
-  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstWidth:{value:1}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1} }
+  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
+    burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -198,16 +220,16 @@ export function makePoints(rows, garland=false) {
   return points
 }
 
-// Stardust mix. Upstream: primary 62%, accent 18%, warm white 12%, pale blue 8%. The accent takes
-// config.accentShare (0 when switched off) and the rest keeps the upstream 62:12:8 ratio among themselves.
-// accentBrightness 0 is the upstream accent; higher lifts the dim end, the bright end and the size.
+// Stardust mix (stardustShares in @tree/config): primary, accent, warm white, pale blue. Upstream was 62:18:12:8.
+// primaryBrightness / accentBrightness 0 is the upstream look; higher lifts that colour's dim end, bright end and size.
 function particleRows(count, config) {
   const rng=random(4618)
   const burstRng=random(28749)
+  const sphereRng=random(51203)
   const tints=[config.primary,config.accent,'#fff2d5','#a6defb'].map(color)
-  const share=config.accentEnabled?config.accentShare:0, rest=(1-share)/.82
-  const cuts=[.62*rest, .62*rest+share, .74*rest+share]
-  const glow=config.accentBrightness
+  const shares=stardustShares(config)
+  const cuts=[shares.primary, shares.primary+shares.accent, shares.primary+shares.accent+shares.white]
+  const glows=[config.primaryBrightness,config.accentBrightness,0,0]
   return Array.from({length:count},()=>{
     const t=Math.pow(rng(),1.36)*.99
     const angle=rng()*TAU, r=widthAt(t)*(.55+rng()*.49)
@@ -215,14 +237,16 @@ function particleRows(count, config) {
     const x=Math.cos(angle)*r,z=Math.sin(angle)*r
     const p=rng(), bright=rng()
     const index=p<cuts[0]?0:p<cuts[1]?1:p<cuts[2]?2:3
-    const accent=index===1
-    const level=accent?.14+glow*.36+bright*(.58+glow*.32):.14+bright*.58
+    const glow=glows[index]
+    const level=.14+glow*.36+bright*(.58+glow*.32)
     const tint=tints[index].clone().multiplyScalar(level)
-    const target=burstTarget(burstRng)
+    const target=introTarget(burstRng)
+    // About 68% form the dense core; the rest scatter ever more sparsely toward the outer shell.
+    const ball=sphereRng()<.68?burstTarget(sphereRng):burstTarget(sphereRng,1,1).multiplyScalar(1+Math.pow(sphereRng(),1.7)*1.08)
     const size=.72+bright*bright*(bright>.978?11.4:4.5)
     return {
-      position:[x,y,z],drift:[target.x-x,target.y-y,target.z-z],
-      color:tint.toArray(), seed:rng(), size:accent?size*(1+glow*1.1):size,kind:bright>.989?.62:0,
+      position:[x,y,z],drift:[target.x-x,target.y-y,target.z-z],sphere:[ball.x,ball.y,ball.z,1],
+      color:tint.toArray(), seed:rng(), size:size*(1+glow*1.1),kind:bright>.989?.62:0,
     }
   })
 }
@@ -365,20 +389,25 @@ function place(mesh, i, x,y,z,sx,sy,sz, ax=0,ay=0,az=0) {
   mesh.setMatrixAt(i,dummy.matrix)
 }
 
-function ornamentMotion(home, rng, lift) {
-  const target=burstTarget(rng)
-  target.y=Math.max(startY+.3,target.y)
+// intro: the upstream scatter point the intro vortex swirls in from. ball: an offset in the burst ball's
+// middle layer (0.30-0.86 of the core), so baubles and boxes sit inside the stardust ball.
+function ornamentMotion(home, rng, ballRng, lift) {
+  const intro=introTarget(rng)
+  intro.y=Math.max(startY+.3,intro.y)
   const axis=new T.Vector3(rng()-.5,rng()-.5,rng()-.5).normalize()
-  return {home,target,axis,spin:(.55+rng()*1.9)*(rng()<.5?-1:1),lift}
+  return {home,intro,ball:burstTarget(ballRng,.3,.86),axis,spin:(.55+rng()*1.9)*(rng()<.5?-1:1),lift}
 }
 
 function animateOrnaments(parts, motion) {
   const matrices=parts.map(([mesh,stride=1])=>({mesh,stride,home:mesh.instanceMatrix.array.slice()}))
   const transform=new T.Matrix4(), component=new T.Matrix4()
   const position=new T.Vector3(), translatedOrigin=new T.Vector3(), rotation=new T.Quaternion()
-  let lastSpread=0, lastWidth=1, lastCount=0, lastVortex=0
-  return (count,spread,width,vortex=0)=>{
-    if(spread===lastSpread && width===lastWidth && count===lastCount && vortex===lastVortex)return
+  let lastSpread=0, lastCore=1, lastCount=0, lastVortex=0
+  const target=new T.Vector3(), burstPoint=new T.Vector3()
+  // core: the burst ball's core radius from scene.js. The intro vortex keeps the upstream scatter targets
+  // (scaled 1.25); the burst goes to the ball. If both run at once the target blends by their weights.
+  return (count,spread,core,vortex=0)=>{
+    if(spread===lastSpread && core===lastCore && count===lastCount && vortex===lastVortex)return
     if(spread===0 && vortex===0) {
       if(lastSpread!==0 || lastVortex!==0)for(const {mesh,home} of matrices) {
         mesh.instanceMatrix.array.set(home)
@@ -387,13 +416,16 @@ function animateOrnaments(parts, motion) {
     } else {
       const amount=Math.min(1,spread+vortex)
       const rise=Math.sin(spread*Math.PI)
-      const spreadScale=vortex>0?Math.max(width,1.25):width
+      const introShare=vortex/(spread+vortex)
       for(let i=0;i<count;i++) {
-        const {home,target,axis,spin,lift}=motion[i]
+        const {home,intro,ball,axis,spin,lift}=motion[i]
+        burstPoint.copy(ball).multiplyScalar(core)
+        burstPoint.y=Math.max(startY+.3,burstCenterY+burstPoint.y)
+        target.set(intro.x*1.25,intro.y,intro.z*1.25).lerp(burstPoint,1-introShare)
         position.set(
-          T.MathUtils.lerp(home.x,target.x*spreadScale,amount),
+          T.MathUtils.lerp(home.x,target.x,amount),
           T.MathUtils.lerp(home.y,target.y,amount)+rise*lift,
-          T.MathUtils.lerp(home.z,target.z*spreadScale,amount),
+          T.MathUtils.lerp(home.z,target.z,amount),
         )
         if(vortex>0) {
           const dist=Math.hypot(position.x,position.z)
@@ -418,7 +450,7 @@ function animateOrnaments(parts, motion) {
       for(const {mesh} of matrices)mesh.instanceMatrix.needsUpdate=true
     }
     lastSpread=spread
-    lastWidth=width
+    lastCore=core
     lastCount=count
     lastVortex=vortex
   }
@@ -427,6 +459,7 @@ function animateOrnaments(parts, motion) {
 function decorations(lite) {
   const rng=random(69917)
   const burstRng=random(86147)
+  const ballRng=random(40733)
   const boxes=new T.Group(), baubles=new T.Group()
   const ballMaterial=new T.MeshPhysicalMaterial({metalness:.74,roughness:.22,clearcoat:.8,clearcoatRoughness:.13,envMapIntensity:1.25})
   const metal=new T.MeshStandardMaterial({color:'#f7bb64',metalness:.79,roughness:.29,envMapIntensity:1.22})
@@ -448,7 +481,7 @@ function decorations(lite) {
     place(caps,i,x,y+s*.97,z,s,s,s)
     place(bands,i,x,y,z,s,s,s,Math.PI*.5,0,rng()*.25)
     ballRows.push(rng())
-    ballMotion.push(ornamentMotion(new T.Vector3(x,y,z),burstRng,.53))
+    ballMotion.push(ornamentMotion(new T.Vector3(x,y,z),burstRng,ballRng,.53))
     const crowd=i%9
     const angle=crowd*TAU/9+(rng()-.5)*(.45+(i%4)*.045)
     const dist=3.4+Math.pow(rng(),.73)*(2.75+(crowd%3)*.49)
@@ -465,7 +498,7 @@ function decorations(lite) {
         bz-Math.sin(rot)*sgn*size*.13,size*.66,size*.44,size*.6,Math.PI*.44,0,sgn*.26)
     }
     boxRows.push(rng())
-    boxMotion.push(ornamentMotion(new T.Vector3(bx,by,bz),burstRng,1.8))
+    boxMotion.push(ornamentMotion(new T.Vector3(bx,by,bz),burstRng,ballRng,1.8))
   }
   boxes.add(packageWrap,ribbonA,ribbonB,knots)
   baubles.add(balls,caps,bands)
@@ -492,9 +525,9 @@ function decorations(lite) {
     knots.count=config.boxes*2
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return { boxes, baubles, update, frame(spread,width,vortex=0) {
-    animateBalls(balls.count,spread,width,vortex)
-    animateBoxes(packageWrap.count,spread,width,vortex)
+  return { boxes, baubles, update, frame(spread,core,vortex=0) {
+    animateBalls(balls.count,spread,core,vortex)
+    animateBoxes(packageWrap.count,spread,core,vortex)
   } }
 }
 
@@ -523,7 +556,7 @@ export function makeTree(lite, config) {
   tree.add(body)
   let particles, previous
   function update(settings) {
-    if(!previous || ['particles','primary','accent','accentEnabled','accentShare','accentBrightness'].some(key=>previous[key]!==settings[key])) {
+    if(!previous || ['particles','primary','accent','primaryEnabled','primaryShare','primaryBrightness','accentEnabled','accentShare','accentBrightness'].some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
       tree.add(particles)
@@ -548,7 +581,7 @@ export function makeTree(lite, config) {
   update(config)
   return {
     root:tree, update,
-    frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
+    frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && floating<.05 && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
@@ -570,7 +603,7 @@ export function makeTree(lite, config) {
       jewelry.boxes.visible=ornamentIn>.01
       jewelry.baubles.scale.setScalar(Math.max(.001,ornamentIn))
       jewelry.boxes.scale.setScalar(Math.max(.001,ornamentIn))
-      if(body.visible)jewelry.frame(spread,burstWidth,vortex)
+      if(body.visible)jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
@@ -581,9 +614,9 @@ export function makeTree(lite, config) {
         u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=assemble
       }
       const u=particles.material.uniforms
-      u.spread.value=spread;u.floating.value=floating;u.burstWidth.value=burstWidth
+      u.spread.value=spread;u.floating.value=floating;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
     },
   }
 }
 
-export { startY }
+export { startY, burstCenterY }

@@ -176,19 +176,38 @@ export function TreePane({ config, edit }: PaneProps) {
   const { tree, decor } = config
   const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
   const setDecor = (patch: Partial<TreeConfig['decor']>) => edit(c => ({ ...c, decor: { ...c.decor, ...patch } }))
+  // The primary and accent shares together stay within 100% (warm white and pale blue take the rest).
+  const room = (own: 'primary' | 'accent') => {
+    const other = own === 'primary' ? (tree.accentEnabled ? tree.accentShare : 0) : (tree.primaryEnabled ? tree.primaryShare : 0)
+    return Math.round((1 - other) * 100) / 100
+  }
+  // Data saved before the primary share existed can add up past 100%; show the accent as the renderer clips it.
+  const accentShare = Math.min(tree.accentShare, room('accent'))
   return <>
     <h3>树与装饰</h3>
     <p className="lede">改动会立刻出现在预览里。</p>
     <section className="grp">
       <h4>树</h4>
-      <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
-      <Layer title="点缀色" hint="混在星尘里的第二种颜色" on={tree.accentEnabled} onToggle={accentEnabled => setTree({ accentEnabled })}>
-        <Swatches label="点缀颜色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
-        <Range label="点缀占比" value={tree.accentShare} min={LIMITS.accentShare.min} max={LIMITS.accentShare.max} step={0.01}
-          display={`${Math.round(tree.accentShare * 100)}%`} onChange={accentShare => setTree({ accentShare })} />
-        <Range label="点缀亮度" value={tree.accentBrightness} min={0} max={1} step={0.01}
-          display={level(tree.accentBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={accentBrightness => setTree({ accentBrightness })} />
-      </Layer>
+      <div className="colorset">
+        <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
+        <Layer title="主色星尘" hint="星尘里主色的占比和亮度" on={tree.primaryEnabled}
+          onToggle={primaryEnabled => setTree({ primaryEnabled, primaryShare: Math.min(tree.primaryShare, room('primary')) })}>
+          <Range label="主色占比" value={tree.primaryShare} min={LIMITS.primaryShare.min} max={LIMITS.primaryShare.max} step={0.01}
+            display={`${Math.round(tree.primaryShare * 100)}%`} onChange={v => setTree({ primaryShare: Math.min(v, room('primary')) })} />
+          <Range label="主色亮度" value={tree.primaryBrightness} min={0} max={1} step={0.01}
+            display={level(tree.primaryBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={primaryBrightness => setTree({ primaryBrightness })} />
+        </Layer>
+      </div>
+      <div className="colorset">
+        <Swatches label="点缀色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
+        <Layer title="点缀星尘" hint="混在星尘里的第二种颜色" on={tree.accentEnabled}
+          onToggle={accentEnabled => setTree({ accentEnabled, accentShare: Math.min(tree.accentShare, room('accent')) })}>
+          <Range label="点缀占比" value={accentShare} min={LIMITS.accentShare.min} max={LIMITS.accentShare.max} step={0.01}
+            display={`${Math.round(accentShare * 100)}%`} onChange={v => setTree({ accentShare: Math.min(v, room('accent')) })} />
+          <Range label="点缀亮度" value={tree.accentBrightness} min={0} max={1} step={0.01}
+            display={level(tree.accentBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={accentBrightness => setTree({ accentBrightness })} />
+        </Layer>
+      </div>
       <div className="field"><span className="label">针叶</span>
         <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
           options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }]} />
@@ -205,6 +224,8 @@ export function TreePane({ config, edit }: PaneProps) {
           display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
           onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
       </Layer>
+      <Layer title="开场动画" hint="打开页面时星光、彩球和礼物盘旋聚成树；关掉后直接显示完整的树" on={tree.assemble}
+        onToggle={assemble => setTree({ assemble })} />
     </section>
     <section className="grp">
       <h4>礼盒与彩球</h4>

@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
-import { makeTree, startY } from './tree'
+import { burstCenterY, makeTree, startY } from './tree'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
 
@@ -23,6 +23,7 @@ function treeSettings(config, lite) {
     boxes:lite?Math.round(decor.boxes*80/220):decor.boxes,
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
+    primaryEnabled:tree.primaryEnabled, primaryShare:tree.primaryShare, primaryBrightness:tree.primaryBrightness,
     accentEnabled:tree.accentEnabled, accentShare:tree.accentShare, accentBrightness:tree.accentBrightness,
     garlandAccent:decor.garlandAccent.enabled, garlandAccentShare:decor.garlandAccent.share,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
@@ -159,6 +160,7 @@ export function createWorld(element, initialConfig, options={}) {
   scene.fog=new T.Fog(config.terrain.fog.color,config.terrain.fog.near,config.terrain.fog.far)
   const camera=new T.PerspectiveCamera(40,1,.3,150)
   let initialPosition=false
+  const burstCentre=new T.Vector3(0,burstCenterY,0)
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enablePan=false
   controls.enableDamping=!reduce
@@ -210,8 +212,10 @@ export function createWorld(element, initialConfig, options={}) {
     composer.addPass(bloom)
     composer.addPass(output)
   }
-  let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false
-  let assemble=(reduce || options.mode==='preview')?1:0
+  let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstRadius=7, burstCore=7, status='', disposed=false
+  // Opening assembly (0 → 1 over 4.2 s). Skipped with reduced motion, in the console preview and when tree.assemble is off;
+  // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
+  let assemble=(reduce || options.mode==='preview' || !config.tree.assemble)?1:0
   let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
@@ -265,7 +269,6 @@ export function createWorld(element, initialConfig, options={}) {
     const w=element.clientWidth,h=element.clientHeight
     if(!w||!h)return
     const mobile=w<760, ratio=w/h
-    burstWidth=T.MathUtils.clamp(ratio*.81,.43,1)
     pixels=Math.min(lite?1:1.45,window.devicePixelRatio||1)
     renderer.setPixelRatio(pixels)
     renderer.setSize(w,h,false)
@@ -280,6 +283,14 @@ export function createWorld(element, initialConfig, options={}) {
       initialPosition=true
     }
     camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
+    // Burst ball sized from the camera's distance to its centre and the visible half extents, so it stays
+    // whole on screen: a dense core plus a looser outer shell. Phones frame the tree high (view offset above)
+    // under the message and countdown, so there the core keeps to the headroom left below them and the
+    // shell to the screen width. aurora-noel's factors (core .86 / .62, shell 1.15 / .85) assume its portraitFit.
+    const reach=camera.position.distanceTo(burstCentre)
+    const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*ratio
+    burstCore=Math.max(3,Math.min(7,halfWidth*.86,halfHeight*(mobile?.36:.62)))
+    burstRadius=Math.max(burstCore,Math.min(9.8,halfWidth*(mobile?.98:1.15),halfHeight*.85))
     camera.updateProjectionMatrix()
     controls.update()
   }
@@ -322,7 +333,7 @@ export function createWorld(element, initialConfig, options={}) {
     const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
-    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,assemble})
+    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
@@ -365,6 +376,8 @@ export function createWorld(element, initialConfig, options={}) {
       scene.add(snow)
     }
     if(next.gallery.photos!==previous.gallery.photos)setPhotos(next)
+    // Switching the opening animation (console preview): on replays it, off shows the finished tree.
+    if(next.tree.assemble!==previous.tree.assemble)assemble=next.tree.assemble && !reduce?0:1
   }
 
   return {
