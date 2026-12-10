@@ -15,6 +15,12 @@ export interface WorldOptions {
   onStatus?: (status: WorldStatus) => void
   /** A gallery photo was opened: second tap on a pulled-close card (touch) or a click (mouse). Placeholders never fire. */
   onOpenPhoto?: (assetId: string) => void
+  /**
+   * The free band between the page's heading text and its bottom buttons, in pixels relative to the
+   * canvas, plus the elements to watch for size changes. Portrait phones centre an enlarged photo in it;
+   * without it the photo keeps a 7% margin to every edge.
+   */
+  layout?: () => { top: number; bottom: number; elements?: Element[] } | null
 }
 
 export interface World {

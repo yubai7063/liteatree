@@ -143,10 +143,12 @@ function snowfall(count,scale=1) {
 
 /**
  * Render a tree from a resolved TreeConfig (see @tree/config).
- * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId) }
+ * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId), layout }
+ * layout(): { top, bottom, elements } | null, the free band (canvas pixels) between the page's
+ * heading text and its bottom buttons; portrait phones frame the tree and centre the enlarged photo in it.
  */
 export function createWorld(element, initialConfig, options={}) {
-  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb' }=options
+  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -161,6 +163,7 @@ export function createWorld(element, initialConfig, options={}) {
   const camera=new T.PerspectiveCamera(40,1,.3,150)
   let initialPosition=false
   const burstCentre=new T.Vector3(0,burstCenterY,0)
+  let galleryView=null
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enablePan=false
   controls.enableDamping=!reduce
@@ -170,6 +173,45 @@ export function createWorld(element, initialConfig, options={}) {
   controls.minPolarAngle=.55
   controls.maxPolarAngle=Math.PI*.55
   controls.target.set(0,.74,0)
+  // Portrait phones frame the tree inside the layout() band (camera distance plus a
+  // vertical view offset); desktop and landscape keep the upstream framing.
+  let userMoved=false, fitted=false
+  controls.addEventListener('start',()=>{userMoved=true})
+  const fitTarget=controls.target.clone()
+  const fitDirection=new T.Vector3(0,2.71,42).normalize()
+  const fitCamera=new T.PerspectiveCamera(40,1,.3,150)
+  // Topper tip, the gift pile's lowest front edge, and its left and right sides
+  // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
+  // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
+  const fitPoints=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  const fitPoint=new T.Vector3()
+  function measureFit(distance,w,h) {
+    fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
+    fitCamera.lookAt(fitTarget)
+    fitCamera.updateMatrixWorld()
+    let top=Infinity,bottom=-Infinity,left=Infinity,right=-Infinity
+    for(const point of fitPoints) {
+      fitPoint.copy(point).project(fitCamera)
+      const x=(fitPoint.x+1)/2*w, y=(1-fitPoint.y)/2*h
+      top=Math.min(top,y); bottom=Math.max(bottom,y); left=Math.min(left,x); right=Math.max(right,x)
+    }
+    return {top,bottom,width:right-left}
+  }
+  function portraitFit(w,h,band) {
+    if(!band)return null
+    const top=band.top+12, bottom=band.bottom-10
+    if(bottom-top<h*.3)return null
+    fitCamera.aspect=w/h
+    fitCamera.updateProjectionMatrix()
+    let near=8, far=140
+    for(let i=0;i<32;i++) {
+      const middle=(near+far)/2, size=measureFit(middle,w,h)
+      if(size.bottom-size.top<=bottom-top && size.width<=w*.98)far=middle
+      else near=middle
+    }
+    const size=measureFit(far,w,h)
+    return {distance:far,offsetY:(size.top+size.bottom)/2-(top+bottom)/2}
+  }
   const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
   const gallery=makeGallery(reduce,renderer)
@@ -277,25 +319,48 @@ export function createWorld(element, initialConfig, options={}) {
     camera.aspect=ratio
     fogNear=mobile?8:0
     scene.fog.near=config.terrain.fog.near+fogNear
-    if(!initialPosition) {
+    // Portrait phones: the tree and the enlarged photo share the free band, when there is a usable one.
+    const band=mobile && ratio<.9?layout():null
+    const framing=portraitFit(w,h,band)
+    if(framing && !userMoved) {
+      camera.position.copy(fitTarget).addScaledVector(fitDirection,framing.distance)
+      controls.maxDistance=Math.max(45,framing.distance*1.2)
+      camera.lookAt(controls.target)
+      initialPosition=fitted=true
+    } else if(!initialPosition || (fitted && !userMoved)) {
+      // First frame, or a fitted portrait view turned landscape: back to the upstream framing.
       camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):29.5)
+      controls.maxDistance=45
       camera.lookAt(controls.target)
       initialPosition=true
+      fitted=false
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
-    // Burst ball sized from the camera's distance to its centre and the visible half extents, so it stays
-    // whole on screen: a dense core plus a looser outer shell. Phones frame the tree high (view offset above)
-    // under the message and countdown, so there the core keeps to the headroom left below them and the
-    // shell to the screen width. aurora-noel's factors (core .86 / .62, shell 1.15 / .85) assume its portraitFit.
-    const reach=camera.position.distanceTo(burstCentre)
-    const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*ratio
-    burstCore=Math.max(3,Math.min(7,halfWidth*.86,halfHeight*(mobile?.36:.62)))
-    burstRadius=Math.max(burstCore,Math.min(9.8,halfWidth*(mobile?.98:1.15),halfHeight*.85))
+    camera.setViewOffset(w,h,mobile?0:-w*.083,framing?framing.offsetY:mobile?h*.095:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
+    galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
+    burstReach=0
+    sizeBurst()
+  }
+  // Burst ball sized from the camera's distance to its centre and the visible half extents, so it stays whole
+  // on screen: a dense core plus a looser outer shell (aurora-noel's factors; portrait phones are framed by
+  // portraitFit above). Runs after the camera and view offset are settled, and again whenever the camera
+  // distance changes outside resize (zoom), from tick().
+  let burstReach=0
+  function sizeBurst() {
+    const reach=camera.position.distanceTo(burstCentre)
+    if(Math.abs(reach-burstReach)<1e-4 && burstReach!==0)return
+    burstReach=reach
+    const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*camera.aspect
+    burstCore=Math.max(3,Math.min(7,halfWidth*.86,halfHeight*.62))
+    // Portrait: the shell stops at the screen sides (aurora-noel lets it spill 15% past them).
+    burstRadius=Math.max(burstCore,Math.min(9.8,halfWidth*(camera.aspect<1?1:1.15),halfHeight*.85))
   }
   const observer=new ResizeObserver(resize)
   observer.observe(element)
+  for(const node of layout()?.elements??[])observer.observe(node)
+  // Mobile browser toolbars change the visible height without resizing any element.
+  window.visualViewport?.addEventListener('resize',resize)
   resize()
 
   function tick(now) {
@@ -305,6 +370,7 @@ export function createWorld(element, initialConfig, options={}) {
     prev=now
     if(!reduce)time+=dt
     controls.update()
+    sizeBurst()
     const current=hand.current
     const control=current.present && !mouse.pinch
       ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
@@ -338,7 +404,7 @@ export function createWorld(element, initialConfig, options={}) {
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
-    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
+    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
     const next=burst?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
@@ -393,6 +459,7 @@ export function createWorld(element, initialConfig, options={}) {
       disposed=true
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      window.visualViewport?.removeEventListener('resize',resize)
       controls.dispose()
       surface.removeEventListener('pointermove',coordinates)
       surface.removeEventListener('pointerleave',leave)
