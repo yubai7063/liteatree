@@ -60,7 +60,7 @@
 .editor .theme span{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;font-size:14px}
 .editor .theme[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 .editor .theme[aria-pressed=true] span{color:var(--gold-hi)}
-.editor .swatches{flex-wrap:wrap}
+.editor .swatches{display:grid;grid-template-columns:repeat(auto-fill,36px);gap:10px;justify-content:start}
 
 /* Sky layers */
 .editor .layer{display:grid;gap:16px;padding:14px 16px;border-radius:var(--radius);background:var(--night-1);border:1px solid var(--line)}

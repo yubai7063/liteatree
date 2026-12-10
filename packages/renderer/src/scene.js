@@ -43,6 +43,10 @@ function snowCount(config,lite) {
 
 const TAU=Math.PI*2
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
+// Burst ball limits (sizeBurst) as fractions of the room above and below the ball's centre on screen. Portrait phones:
+// the free band between the heading and the dock (the shell may reach a little past it). Desktop and landscape: the
+// screen height (the heading sits to the left, so the core may fill it; the shell may spill past the edges).
+const ROOM={ band:{core:.92,shell:1.15}, screen:{core:1,shell:1.5} }
 
 class WorldPass extends Pass {
   constructor(sky, scene, camera) {
@@ -339,22 +343,30 @@ export function createWorld(element, initialConfig, options={}) {
     camera.updateProjectionMatrix()
     controls.update()
     galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
-    burstReach=0
+    burstReach=-1
     sizeBurst()
   }
   // Burst ball sized from the camera's distance to its centre and the visible half extents, so it stays whole
   // on screen: a dense core plus a looser outer shell (aurora-noel's factors; portrait phones are framed by
   // portraitFit above). Runs after the camera and view offset are settled, and again whenever the camera
   // distance changes outside resize (zoom), from tick().
-  let burstReach=0
+  // tree.burstSize 0..1 scales both by 0.9..1.8 (0.5 → 1.35). However large, the core stays inside the free band
+  // between the heading and the dock (portrait) or the screen, so it keeps clear of the countdown and buttons.
+  let burstReach=0, burstScale=0
+  const burstOnScreen=new T.Vector3()
   function sizeBurst() {
-    const reach=camera.position.distanceTo(burstCentre)
-    if(Math.abs(reach-burstReach)<1e-4 && burstReach!==0)return
-    burstReach=reach
+    const reach=camera.position.distanceTo(burstCentre), scale=.9+.9*config.tree.burstSize
+    if(Math.abs(reach-burstReach)<1e-4 && scale===burstScale)return
+    burstReach=reach; burstScale=scale
     const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*camera.aspect
-    burstCore=Math.max(3,Math.min(7,halfWidth*.86,halfHeight*.62))
-    // Portrait: the shell stops at the screen sides (aurora-noel lets it spill 15% past them).
-    burstRadius=Math.max(burstCore,Math.min(9.8,halfWidth*(camera.aspect<1?1:1.15),halfHeight*.85))
+    // Room above and below the centre, in world units at its depth.
+    const h=galleryView?.height||element.clientHeight||1, band=galleryView?.band
+    camera.updateMatrixWorld()
+    const y=(1-burstOnScreen.copy(burstCentre).project(camera).y)/2*h, perPixel=2*halfHeight/h
+    const coreRoom=Math.max(0,band?Math.min(y-band.top,band.bottom-y):Math.min(y,h-y))*perPixel
+    const room=band?ROOM.band:ROOM.screen
+    burstCore=Math.max(3,Math.min(Math.min(7,halfWidth*.86,halfHeight*.62)*scale,coreRoom*room.core))
+    burstRadius=Math.max(burstCore,Math.min(Math.min(9.8,halfWidth*1.15,halfHeight*.85)*scale,coreRoom*room.shell))
   }
   const observer=new ResizeObserver(resize)
   observer.observe(element)

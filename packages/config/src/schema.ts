@@ -70,6 +70,8 @@ export const TreeConfigSchema = z.object({
     rotate: z.object({ enabled: z.boolean(), speed: unit }),
     // Opening animation: stardust, baubles and gifts swirl in and assemble the tree. Off shows the finished tree at once.
     assemble: z.boolean(),
+    // Size of the burst ball: 0..1 scales its core and outer shell by 0.9..1.8 (renderer scene.js sizeBurst).
+    burstSize: unit,
   }),
   decor: z.object({
     boxes: z.number().int().min(LIMITS.ornaments.min).max(LIMITS.ornaments.max),

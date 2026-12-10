@@ -43,6 +43,8 @@ export const DEFAULT_CONFIG: TreeConfig = {
     topper: 'star',
     rotate: { enabled: true, speed: 0.5 },
     assemble: true,
+    // 0.5 = 1.35x the ball first shipped on 2026-12-10.
+    burstSize: 0.5,
   },
   decor: {
     boxes: 220,

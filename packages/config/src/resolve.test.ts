@@ -50,13 +50,14 @@ describe('TreeConfig', () => {
     const old = structuredClone(DEFAULT_CONFIG) as any
     delete old.tree.accentEnabled; delete old.tree.accentShare; delete old.tree.accentBrightness
     delete old.tree.primaryEnabled; delete old.tree.primaryShare; delete old.tree.primaryBrightness
-    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.tree.assemble; delete old.audio.autoplay
+    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.tree.assemble; delete old.tree.burstSize; delete old.audio.autoplay
     const config = resolveConfig({ ...old, theme: 'twilight-town' })
     expect(config.tree).toMatchObject({ accentEnabled: true, accentShare: 0.35, accentBrightness: 0.6 })
     expect(config.tree).toMatchObject({ primaryEnabled: true, primaryShare: 0.55, primaryBrightness: 0.4 })
     expect(config.decor.garlandAccent).toEqual({ enabled: false, share: 0.4 })
     expect(config.tree.rotate).toEqual({ enabled: true, speed: 0.5 })
     expect(config.tree.assemble).toBe(true)
+    expect(config.tree.burstSize).toBe(0.5)
     expect(config.audio.autoplay).toBe(true)
   })
 
@@ -67,6 +68,7 @@ describe('TreeConfig', () => {
     expect(() => resolveConfig({ tree: { primaryShare: 0.81 } })).toThrow()
     expect(() => resolveConfig({ decor: { garlandAccent: { share: 1.2 } } })).toThrow()
     expect(() => resolveConfig({ tree: { assemble: 'yes' } })).toThrow()
+    expect(() => resolveConfig({ tree: { burstSize: 1.1 } })).toThrow()
   })
 
   it('accepts an ISO countdown target', () => {

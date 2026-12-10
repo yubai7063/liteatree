@@ -9,7 +9,7 @@ import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
 import { Dialog, Seg, Switch } from '../ui/kit'
-import { accents, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
+import { accents, bellColors, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
 
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
@@ -224,6 +224,9 @@ export function TreePane({ config, edit }: PaneProps) {
           display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
           onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
       </Layer>
+      <Range label="绽放范围" value={tree.burstSize} min={0} max={1} step={0.05}
+        display={tree.burstSize === 0.5 ? '默认' : level(tree.burstSize, ['较小', '略小', '较大', '很大'])}
+        onChange={burstSize => setTree({ burstSize })} />
       <Layer title="开场动画" hint="打开页面时星光、彩球和礼物盘旋聚成树；关掉后直接显示完整的树" on={tree.assemble}
         onToggle={assemble => setTree({ assemble })} />
     </section>
@@ -234,6 +237,7 @@ export function TreePane({ config, edit }: PaneProps) {
       <Range label="彩球数量" value={decor.bells} min={LIMITS.ornaments.min} max={LIMITS.ornaments.max} step={10}
         display={String(decor.bells)} onChange={bells => setDecor({ bells })} />
       <Swatches label="礼盒配色" list={boxColors(config)} value={decor.boxColors} onChange={boxColors => setDecor({ boxColors })} />
+      <Swatches label="彩球主色" list={bellColors(config)} value={decor.bellColor} onChange={bellColor => setDecor({ bellColor })} />
     </section>
     <section className="grp">
       <h4>灯串</h4>
