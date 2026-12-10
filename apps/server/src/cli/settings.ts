@@ -1,6 +1,6 @@
 // Until the ops "system" page exists (ARCHITECTURE §15, after launch):
 //   pnpm ops:settings                              show current values
-//   pnpm ops:settings --shutdown 2027-02-28 --notice-from 2026-12-28
+//   pnpm ops:settings --shutdown 2027-02-28 --notice-from 2027-01-01
 //   pnpm ops:settings --activation off|on
 //   pnpm ops:settings --words words.txt            replace the sensitive-word list (one per line)
 import { readFile } from 'node:fs/promises'
