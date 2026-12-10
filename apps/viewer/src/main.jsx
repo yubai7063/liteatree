@@ -6,7 +6,7 @@ import { useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
 import { Title } from './title'
-import { countdown } from './countdown'
+import { countdown, elapsed } from './countdown'
 import { PhotoViewer } from './photo-viewer'
 import './styles.css'
 
@@ -36,21 +36,44 @@ const trackUrl=track=>track.assetId==='default'
 let sceneModule
 const loadScene=()=>sceneModule??=import('@tree/renderer')
 
+const pad=value=>String(value).padStart(2,'0')
+// 纪念日 (text.countdown): counts down to the target, or up from it in 'elapsed' mode, ticking every second.
 function Countdown({ settings }) {
   const [now,setNow]=useState(()=>new Date())
   useEffect(()=>{
     const timer=setInterval(()=>setNow(new Date()),1000)
     return ()=>clearInterval(timer)
   },[])
+  if(settings.mode==='elapsed'&&settings.target!=='christmas')return <Elapsed now={now} settings={settings}/>
   const {festive,values}=countdown(now,settings.target)
   const label=festive&&settings.target==='christmas'?'今天是圣诞节':settings.label
   return <div className="countdown" aria-label={label}>
     <div className="countdown-label"><span/>{label}<span/></div>
-    <div className="countdown-digits">
-      {values.map((value,index)=><div className="countdown-unit" key={index}>
-        <strong>{String(value).padStart(2,'0')}</strong><span>{['天','时','分','秒'][index]}</span>
-      </div>)}
-    </div>
+    <Clock values={values}/>
+  </div>
+}
+
+function Clock({values,days=pad}) {
+  return <div className="countdown-digits">
+    {values.map((value,index)=><div className="countdown-unit" key={index}>
+      <strong>{index?pad(value):days(value)}</strong><span>{['天','时','分','秒'][index]}</span>
+    </div>)}
+  </div>
+}
+
+// "我们已经在一起 520 天啦": the label as the caption, the number with its unit and the suffix below.
+function Elapsed({now,settings:{label,suffix,units,target}}) {
+  const time=elapsed(now,target)
+  const parts=units==='years'?[...(time.years?[[time.years,'年']]:[]),[time.yearDays,'天']]:[[time.days,'天']]
+  const spoken=label+(units==='clock'?time.clock.map((v,i)=>v+['天','时','分','秒'][i]).join(''):parts.map(([v,u])=>v+u).join(''))+suffix
+  return <div className="countdown is-elapsed" aria-label={spoken} role="timer">
+    {label&&<div className="countdown-label"><span/>{label}<span/></div>}
+    {units==='clock'
+      ? <Clock values={time.clock} days={String}/>
+      : <div className="elapsed-line" aria-hidden="true">
+        {parts.map(([value,unit])=><span className="elapsed-part" key={unit}><strong>{value}</strong><span>{unit}</span></span>)}
+        {suffix&&<span className="elapsed-suffix">{suffix}</span>}
+      </div>}
   </div>
 }
 

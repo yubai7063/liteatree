@@ -8,6 +8,10 @@ const unit = z.number().min(0).max(1)
 const text = (max: number) => z.string().max(max)
 const triple = z.tuple([hex, hex, hex])
 
+export const COUNTER_MODES = ['countdown', 'elapsed'] as const
+/** days: 520 天 · years: 1 年 155 天 · clock: 天 时 分 秒 */
+export const ELAPSED_UNITS = ['days', 'years', 'clock'] as const
+
 export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle'] as const
 /** Sky presets: each fills the layer switches and sliders below (see sky.ts). Version 1 stored one of these as `sky.type`. */
 export const SKY_PRESETS = ['aurora', 'starfield', 'gradient'] as const
@@ -86,10 +90,15 @@ export const TreeConfigSchema = z.object({
     name: text(24),
     message: text(120),
     introText: text(40),
+    // 纪念日: counts down to target, or ('elapsed') up from a past date. label goes before the number,
+    // suffix after it (elapsed only); units picks how elapsed time is shown.
     countdown: z.object({
       enabled: z.boolean(),
+      mode: z.enum(COUNTER_MODES),
       target: z.union([z.literal('christmas'), z.string().datetime({ offset: true })]),
       label: text(20),
+      suffix: text(6),
+      units: z.enum(ELAPSED_UNITS),
     }),
   }),
   gallery: z.object({

@@ -25,6 +25,7 @@ export function configTexts(config: TreeConfig): [field: string, text: string][]
     ['text.message', text.message],
     ['text.introText', text.introText],
     ['text.countdown.label', text.countdown.label],
+    ['text.countdown.suffix', text.countdown.suffix],
     ...gallery.photos.map((p, i): [string, string] => [`gallery.photos.${i}.caption`, p.caption]),
     ...audio.tracks.map((t, i): [string, string] => [`audio.tracks.${i}.title`, t.title]),
   ]

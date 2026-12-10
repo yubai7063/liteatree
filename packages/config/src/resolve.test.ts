@@ -69,6 +69,19 @@ describe('TreeConfig', () => {
     expect(() => resolveConfig({ tree: { burstSize: 1.1 } })).toThrow()
   })
 
+  it('reads an old countdown without mode as a countdown', () => {
+    const config = resolveConfig({ text: { countdown: { enabled: true, target: '2027-01-01T00:00:00+08:00', label: '距离新年' } } })
+    expect(config.text.countdown).toEqual({ enabled: true, mode: 'countdown', target: '2027-01-01T00:00:00+08:00', label: '距离新年', suffix: '', units: 'days' })
+  })
+
+  it('accepts an elapsed counter and rejects unknown modes and units', () => {
+    const counter = { mode: 'elapsed', target: '2021-05-20T13:14:00+08:00', label: '我们已经在一起', suffix: '啦', units: 'years' }
+    expect(resolveConfig({ text: { countdown: counter } }).text.countdown).toMatchObject(counter)
+    expect(() => resolveConfig({ text: { countdown: { mode: 'up' } } })).toThrow()
+    expect(() => resolveConfig({ text: { countdown: { units: 'weeks' } } })).toThrow()
+    expect(() => resolveConfig({ text: { countdown: { suffix: '啦啦啦啦啦啦啦' } } })).toThrow()
+  })
+
   it('accepts an ISO countdown target', () => {
     const config = resolveConfig({ text: { countdown: { target: '2027-01-01T00:00:00+08:00' } } })
     expect(config.text.countdown.target).toBe('2027-01-01T00:00:00+08:00')
