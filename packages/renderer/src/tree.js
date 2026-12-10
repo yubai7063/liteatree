@@ -358,24 +358,35 @@ function animateOrnaments(parts, motion) {
   const matrices=parts.map(([mesh,stride=1])=>({mesh,stride,home:mesh.instanceMatrix.array.slice()}))
   const transform=new T.Matrix4(), component=new T.Matrix4()
   const position=new T.Vector3(), translatedOrigin=new T.Vector3(), rotation=new T.Quaternion()
-  let lastSpread=0, lastWidth=1, lastCount=0
-  return (count,spread,width)=>{
-    if(spread===lastSpread && width===lastWidth && count===lastCount)return
-    if(spread===0) {
-      if(lastSpread!==0)for(const {mesh,home} of matrices) {
+  let lastSpread=0, lastWidth=1, lastCount=0, lastVortex=0
+  return (count,spread,width,vortex=0)=>{
+    if(spread===lastSpread && width===lastWidth && count===lastCount && vortex===lastVortex)return
+    if(spread===0 && vortex===0) {
+      if(lastSpread!==0 || lastVortex!==0)for(const {mesh,home} of matrices) {
         mesh.instanceMatrix.array.set(home)
         mesh.instanceMatrix.needsUpdate=true
       }
     } else {
+      const amount=Math.min(1,spread+vortex)
       const rise=Math.sin(spread*Math.PI)
+      const spreadScale=vortex>0?Math.max(width,1.25):width
       for(let i=0;i<count;i++) {
         const {home,target,axis,spin,lift}=motion[i]
         position.set(
-          T.MathUtils.lerp(home.x,target.x*width,spread),
-          T.MathUtils.lerp(home.y,target.y,spread)+rise*lift,
-          T.MathUtils.lerp(home.z,target.z*width,spread),
+          T.MathUtils.lerp(home.x,target.x*spreadScale,amount),
+          T.MathUtils.lerp(home.y,target.y,amount)+rise*lift,
+          T.MathUtils.lerp(home.z,target.z*spreadScale,amount),
         )
-        rotation.setFromAxisAngle(axis,spin*spread)
+        if(vortex>0) {
+          const dist=Math.hypot(position.x,position.z)
+          const swirl=vortex*(9.5+14/(1.5+dist*.35))
+          const cs=Math.cos(swirl), sn=Math.sin(swirl)
+          const rx=position.x*cs-position.z*sn
+          const rz=position.x*sn+position.z*cs
+          position.x=rx
+          position.z=rz
+        }
+        rotation.setFromAxisAngle(axis,spin*amount)
         translatedOrigin.copy(home).applyQuaternion(rotation)
         transform.makeRotationFromQuaternion(rotation).setPosition(position.sub(translatedOrigin))
         for(const {mesh,stride,home:rest} of matrices) {
@@ -391,6 +402,7 @@ function animateOrnaments(parts, motion) {
     lastSpread=spread
     lastWidth=width
     lastCount=count
+    lastVortex=vortex
   }
 }
 
@@ -462,9 +474,9 @@ function decorations(lite) {
     knots.count=config.boxes*2
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return { boxes, baubles, update, frame(spread,width) {
-    animateBalls(balls.count,spread,width)
-    animateBoxes(packageWrap.count,spread,width)
+  return { boxes, baubles, update, frame(spread,width,vortex=0) {
+    animateBalls(balls.count,spread,width,vortex)
+    animateBoxes(packageWrap.count,spread,width,vortex)
   } }
 }
 
@@ -517,22 +529,27 @@ export function makeTree(lite, config) {
     root:tree, update,
     frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
       if(!reduce && floating<.05) tree.rotation.y+=dt*.12
+      const particleT=T.MathUtils.clamp(assemble/.72,0,1)
+      const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)
-      const ornamentReveal=T.MathUtils.smoothstep(assemble,.76,1)
-      body.visible=floating<.98 && bodyReveal>.01
+      const ornamentIn=T.MathUtils.smoothstep(assemble,0,.16)
+      body.visible=floating<.98
       const size=Math.max(.001,1-floating)
       body.scale.setScalar(size)
       body.position.y=(1-size)*-.45
       introDissolve.value=1-bodyReveal
       dissolve.value=Math.max(T.MathUtils.smoothstep(spread,.04,.61),1-bodyReveal)
+      trunk.visible=introDissolve.value<1
+      bulbs.group.visible=introDissolve.value<1
       foliage.visible=dissolve.value<1
       const crownWidth=1+.21*dissolve.value
       foliage.scale.set(crownWidth,1,crownWidth)
-      jewelry.baubles.visible=ornamentReveal>.01
-      jewelry.boxes.visible=ornamentReveal>.01
-      jewelry.baubles.scale.setScalar(Math.max(.001,ornamentReveal))
-      jewelry.boxes.scale.setScalar(Math.max(.001,ornamentReveal))
-      if(body.visible)jewelry.frame(spread,burstWidth)
+      jewelry.baubles.visible=ornamentIn>.01
+      jewelry.boxes.visible=ornamentIn>.01
+      jewelry.baubles.scale.setScalar(Math.max(.001,ornamentIn))
+      jewelry.boxes.scale.setScalar(Math.max(.001,ornamentIn))
+      if(body.visible)jewelry.frame(spread,burstWidth,vortex)
+      topper.group.visible=bodyReveal>.01
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
       topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
