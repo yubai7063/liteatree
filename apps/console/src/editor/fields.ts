@@ -7,7 +7,8 @@ const TEXT: Record<string, string> = {
   'text.name': '称呼',
   'text.message': '祝福语',
   'text.introText': '开场文字',
-  'text.countdown.label': '倒计时标题',
+  'text.countdown.label': '纪念日文字',
+  'text.countdown.suffix': '纪念日结尾',
 }
 
 export function fieldLabel(path: string): { label: string; tab: Tab } {

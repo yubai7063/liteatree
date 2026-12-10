@@ -162,6 +162,9 @@ importers:
       vite:
         specifier: ^6.4.1
         version: 6.4.6(@types/node@26.6.11)(tsx@4.23.15)
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@26.6.11)
 
   packages/config:
     dependencies:

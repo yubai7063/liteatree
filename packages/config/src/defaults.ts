@@ -62,7 +62,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     name: '',
     message: '愿今夜的星光，落在你身旁。',
     introText: '点击任意处 · 进入璀璨圣诞树',
-    countdown: { enabled: true, target: 'christmas', label: '距离圣诞节' },
+    countdown: { enabled: true, mode: 'countdown', target: 'christmas', label: '距离圣诞节', suffix: '', units: 'days' },
   },
   gallery: { photos: [] },
   audio: { autoplay: true, tracks: [{ assetId: 'default', title: 'Silent Night · Music Box' }] },
