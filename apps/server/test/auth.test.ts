@@ -74,7 +74,7 @@ describe('login and activation', () => {
     const res = await t.browser()(ADMIN + '/api/auth/login', { method: 'POST', json: { token: await t.seedToken() } })
     expect([res.status, await res.json()]).toEqual([403, { error: 'activation_closed' }])
     expect((await t.browser()(ADMIN + '/api/auth/login', { method: 'POST', json: { token } })).status).toBe(200)
-    expect(await (await t.browser()(ADMIN + '/api/meta')).json()).toMatchObject({ activationOpen: false, shutdownAt: '2026-12-26' })
+    expect(await (await t.browser()(ADMIN + '/api/meta')).json()).toMatchObject({ activationOpen: false, shutdownAt: '2026-12-26', buyUrl: 'https://shop.example/item?id=1&a=2' })
   })
 
   it('checks subdomains: format, reserved, sensitive, held, taken', async () => {
