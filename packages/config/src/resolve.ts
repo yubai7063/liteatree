@@ -1,6 +1,7 @@
 import { DEFAULT_CONFIG } from './defaults'
 import { THEME_PRESETS } from './themes'
 import { upgradeConfig } from './sky'
+import { upgradeColorMix } from './stardust'
 import { THEMES, TreeConfigSchema, type ThemeId, type TreeConfig, type TreeConfigPatch } from './schema'
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -22,7 +23,7 @@ export function mergeDeep<T>(base: T, patch: unknown): T {
  * Throws a ZodError if the merged result is invalid.
  */
 export function resolveConfig(input: TreeConfigPatch | unknown = {}): TreeConfig {
-  const overrides = upgradeConfig(input)
+  const overrides = upgradeColorMix(upgradeConfig(input))
   const requested = isPlainObject(overrides) ? overrides.theme : undefined
   const theme: ThemeId = THEMES.includes(requested as ThemeId) ? (requested as ThemeId) : DEFAULT_CONFIG.theme
   const merged = mergeDeep(mergeDeep(DEFAULT_CONFIG, THEME_PRESETS[theme]), overrides)

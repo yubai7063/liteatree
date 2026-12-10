@@ -169,8 +169,9 @@ TreeConfig {
              glow:     { enabled, intensity, height, colors: [天边, 光带, 上方] },
              moon:     { enabled } }                               // 滑块都是 0..1
   terrain: { type: 'mountains' | 'forest' | 'town' | 'none', palette: string[], fog: { color, near, far } }
-  tree:    { primary, primaryEnabled, primaryShare: 0..0.8, primaryBrightness: 0..1,
-             accent, accentEnabled, accentShare: 0..0.6, accentBrightness: 0..1,
+  tree:    { primary, primaryEnabled, primaryBrightness: 0..1,
+             accent, accentEnabled, accentBrightness: 0..1,
+             colorMix: 0..1,                                     // 彩色星尘里主色的占比，点缀色 = 1 − colorMix
              needles: 'spruce' | 'frost' | 'emerald', particles: number,
              topper: 'star' | 'snowflake' | 'heart',
              rotate: { enabled, speed: 0..1 },                   // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
@@ -189,7 +190,7 @@ TreeConfig {
 
 **天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
 
-**主色与点缀色**（2026-12-10）：星尘由主色、点缀色、暖白和淡蓝组成（原版 62:18:12:8）。`primaryShare` / `accentShare` 是两者的占比（关掉开关时为 0），合计不超过 100%：控制台拖动时封顶，渲染端（`stardustShares`，`packages/config/src/stardust.ts`）再把点缀色截到 1 − 主色；剩下的按 12:8 分给暖白和淡蓝，两个都关掉时星尘只有暖白和淡蓝。`primaryBrightness` / `accentBrightness` 为 0 时与原版同亮同大，往上同时提高亮度下限、上限和粒子大小。默认主色 55%、亮度 0.4（此前主色只剩约 49%、原版亮度）。`decor.garlandAccent` 打开后，灯串小灯按 `share` 的比例换成点缀色：先换原本的彩色小灯（`tintOf` 的 accent 位置，约 18%），再换普通小灯，白色闪光灯不变。旧数据缺这些字段时由 `resolveConfig` 补默认值（`GET /api/site` 返回的草稿和发布版本也经过它）。
+**主色与点缀色**（2026-12-10）：星尘由主色、点缀色、暖白和淡蓝组成（原版 62:18:12:8）。暖白和淡蓝固定占 20%（12% + 8%），其余 80% 是彩色星尘，按 `colorMix` 分给主色（colorMix）和点缀色（1 − colorMix），两者合计始终 100%，控制台的两个占比滑块联动（`stardustShares`，`packages/config/src/stardust.ts`）。关掉一种颜色时另一种占满彩色部分，两个滑块显示固定的 100% / 0% 并禁用；两个都关掉时星尘只有暖白和淡蓝。旧数据的 `primaryShare` / `accentShare`（各自占整个星尘）由 `resolveConfig` 按比例换成 `colorMix`（点缀色先按原来的规则截到 1 − 主色；只有 `accentShare` 时主色按原版 62/82 计）。`primaryBrightness` / `accentBrightness` 为 0 时与原版同亮同大，往上同时提高亮度下限、上限和粒子大小。默认 colorMix 0.61（即原来的 55 : 35），主色亮度 0.4，最终星尘为主色约 49%、点缀色约 31%、暖白 12%、淡蓝 8%。`decor.garlandAccent` 打开后，灯串小灯按 `share` 的比例换成点缀色：先换原本的彩色小灯（`tintOf` 的 accent 位置，约 18%），再换普通小灯，白色闪光灯不变。旧数据缺这些字段时由 `resolveConfig` 补默认值（`GET /api/site` 返回的草稿和发布版本也经过它）。
 
 **开场动画**（2026-12-10）：`tree.assemble` 控制查看页的漩涡聚合开场（渲染器 `assemble` 从 0 到 1，约 4.2 秒）。关掉时 `assemble` 一开始就是 1，星尘、彩球、礼物、灯串、树顶和照片都直接在最终位置；开场页「轻点进入」和其后出现的按钮不受影响。控制台预览默认跳过开场，切换开关时：打开会重播一遍，关掉立即显示完整的树。`prefers-reduced-motion` 时始终跳过。
 

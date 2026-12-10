@@ -556,7 +556,7 @@ export function makeTree(lite, config) {
   tree.add(body)
   let particles, previous
   function update(settings) {
-    if(!previous || ['particles','primary','accent','primaryEnabled','primaryShare','primaryBrightness','accentEnabled','accentShare','accentBrightness'].some(key=>previous[key]!==settings[key])) {
+    if(!previous || ['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix'].some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
       tree.add(particles)

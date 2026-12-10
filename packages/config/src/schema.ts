@@ -21,9 +21,6 @@ export const LIMITS = {
   tracks: 5,
   particles: { min: 1000, max: 10000 },
   ornaments: { min: 0, max: 600 },
-  /** Shares of the tree's stardust that take the primary and the accent colour; together at most 1 (renderer clips the accent). */
-  primaryShare: { min: 0, max: 0.8 },
-  accentShare: { min: 0, max: 0.6 },
 } as const
 
 export const TreeConfigSchema = z.object({
@@ -57,11 +54,11 @@ export const TreeConfigSchema = z.object({
     accent: hex,
     // Primary stardust, set like the accent's below (brightness 0 = the upstream primary).
     primaryEnabled: z.boolean(),
-    primaryShare: z.number().min(LIMITS.primaryShare.min).max(LIMITS.primaryShare.max),
     primaryBrightness: unit,
     // Accent stardust: a switch, its share of the particles and its brightness (0 = the upstream look).
     accentEnabled: z.boolean(),
-    accentShare: z.number().min(LIMITS.accentShare.min).max(LIMITS.accentShare.max),
+    // The primary's share of the coloured stardust (80%, stardust.ts); the accent takes 1 − colorMix.
+    colorMix: unit,
     accentBrightness: unit,
     needles: z.enum(NEEDLES),
     particles: z.number().int().min(LIMITS.particles.min).max(LIMITS.particles.max),

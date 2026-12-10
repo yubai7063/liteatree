@@ -69,6 +69,8 @@
 .editor .grp>.hint{margin:-8px 0 0}
 /* Stardust colour: its swatches, then the switch and sliders */
 .editor .colorset{display:grid;gap:10px}
+.editor .range[data-disabled]{opacity:.45}
+.editor .range[data-disabled] input{cursor:not-allowed}
 
 /* Photos */
 .editor .drop{display:grid;place-items:center;gap:6px;padding:22px;border:1.5px dashed #bdd9de44;border-radius:var(--radius);color:var(--frost);text-align:center;background:var(--night-1);transition:border-color .18s,background .18s}

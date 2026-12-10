@@ -42,7 +42,7 @@ Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours
 
 - Burst (hold to bloom) and star-float: upstream scattered the stardust over a flattened 22 × 12.9 × 13 ellipsoid that `scene.js` squeezed further on narrow screens (`burstWidth`), a flat disc on desktop and a tall sliver on phones. Ported from aurora-noel b98beb8 / adead90: a `sphere` attribute holds an offset in a ball centred on the tree (`burstCenterY`); about 68% of the particles form a dense core (radius `burstCore`), the rest a sparse outer shell out to `burstRadius`. `scene.js` sizes both from the camera distance and the visible half extents (`sizeBurst()`), after `resize()` has settled the portrait fit and view offset, and again when zooming changes the distance; with `portraitFit` in place phones use aurora-noel's factors too. `tree.burstSize` scales both by 0.9..1.8, then the core is capped to the free band (portrait) or the screen height so it stays clear of the heading, countdown and dock. Burst brightness gain 1.38 → 0.62 and point growth 3.8 + 5.1·s² → 1.6 + 3·s², so the denser ball keeps its colours. Baubles and boxes burst into the ball's middle layer; photos do not burst.
 - The old ellipsoid (`introTarget`) still seeds the intro vortex (particle `drift`, ornaments' swirl), so the opening is unchanged.
-- Stardust mix: the primary now has a switch, share and brightness like the accent (`stardustShares` in `@tree/config/stardust`).
+- Stardust mix: the primary now has a switch and brightness like the accent. Warm white and pale blue keep a fixed 20%; `tree.colorMix` splits the coloured 80% between the primary and the accent (`stardustShares` in `@tree/config/stardust`).
 
 ## Fonts
 

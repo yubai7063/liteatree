@@ -62,15 +62,15 @@ function Swatches<T>({ label, list, value, onChange }: { label: string; list: Sw
   )
 }
 
-function Range({ label, value, min, max, step, display, onChange }: {
-  label: string; value: number; min: number; max: number; step: number; display: string; onChange: (v: number) => void
+function Range({ label, value, min, max, step, display, onChange, disabled }: {
+  label: string; value: number; min: number; max: number; step: number; display: string; onChange: (v: number) => void; disabled?: boolean
 }) {
   const id = 'r-' + label
   return (
-    <div className="range">
+    <div className="range" data-disabled={disabled || undefined}>
       <label className="label" htmlFor={id}>{label}</label>
       <output htmlFor={id} className="num">{display}</output>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={e => onChange(Number(e.target.value))} />
     </div>
   )
 }
@@ -176,13 +176,13 @@ export function TreePane({ config, edit }: PaneProps) {
   const { tree, decor } = config
   const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
   const setDecor = (patch: Partial<TreeConfig['decor']>) => edit(c => ({ ...c, decor: { ...c.decor, ...patch } }))
-  // The primary and accent shares together stay within 100% (warm white and pale blue take the rest).
-  const room = (own: 'primary' | 'accent') => {
-    const other = own === 'primary' ? (tree.accentEnabled ? tree.accentShare : 0) : (tree.primaryEnabled ? tree.primaryShare : 0)
-    return Math.round((1 - other) * 100) / 100
-  }
-  // Data saved before the primary share existed can add up past 100%; show the accent as the renderer clips it.
-  const accentShare = Math.min(tree.accentShare, room('accent'))
+  // Linked shares of the coloured stardust: primary colorMix, accent 1 − colorMix. A colour switched off hands the
+  // whole coloured part to the other; both sliders then show that fixed split and are disabled.
+  const linked = tree.primaryEnabled && tree.accentEnabled
+  const primaryPart = tree.primaryEnabled ? (tree.accentEnabled ? tree.colorMix : 1) : 0
+  const accentPart = tree.accentEnabled ? (tree.primaryEnabled ? 1 - tree.colorMix : 1) : 0
+  const setMix = (primary: number) => setTree({ colorMix: Math.round(Math.min(1, Math.max(0, primary)) * 100) / 100 })
+  const percent = (v: number) => `${Math.round(v * 100)}%`
   return <>
     <h3>树与装饰</h3>
     <p className="lede">改动会立刻出现在预览里。</p>
@@ -190,24 +190,24 @@ export function TreePane({ config, edit }: PaneProps) {
       <h4>树</h4>
       <div className="colorset">
         <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
-        <Layer title="主色星尘" hint="星尘里主色的占比和亮度" on={tree.primaryEnabled}
-          onToggle={primaryEnabled => setTree({ primaryEnabled, primaryShare: Math.min(tree.primaryShare, room('primary')) })}>
-          <Range label="主色占比" value={tree.primaryShare} min={LIMITS.primaryShare.min} max={LIMITS.primaryShare.max} step={0.01}
-            display={`${Math.round(tree.primaryShare * 100)}%`} onChange={v => setTree({ primaryShare: Math.min(v, room('primary')) })} />
+        <Layer title="主色星尘" hint="星尘里的主要颜色" on={tree.primaryEnabled} onToggle={primaryEnabled => setTree({ primaryEnabled })}>
           <Range label="主色亮度" value={tree.primaryBrightness} min={0} max={1} step={0.01}
             display={level(tree.primaryBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={primaryBrightness => setTree({ primaryBrightness })} />
         </Layer>
       </div>
       <div className="colorset">
         <Swatches label="点缀色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
-        <Layer title="点缀星尘" hint="混在星尘里的第二种颜色" on={tree.accentEnabled}
-          onToggle={accentEnabled => setTree({ accentEnabled, accentShare: Math.min(tree.accentShare, room('accent')) })}>
-          <Range label="点缀占比" value={accentShare} min={LIMITS.accentShare.min} max={LIMITS.accentShare.max} step={0.01}
-            display={`${Math.round(accentShare * 100)}%`} onChange={v => setTree({ accentShare: Math.min(v, room('accent')) })} />
+        <Layer title="点缀星尘" hint="混在星尘里的第二种颜色" on={tree.accentEnabled} onToggle={accentEnabled => setTree({ accentEnabled })}>
           <Range label="点缀亮度" value={tree.accentBrightness} min={0} max={1} step={0.01}
             display={level(tree.accentBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={accentBrightness => setTree({ accentBrightness })} />
         </Layer>
       </div>
+      <Layer title="彩色星尘占比" hint="主色和点缀色的占比互相关联，合计 100%，调整一个时另一个会自动变化。暖白和淡蓝固定约占星尘的 20%。" on>
+        <Range label="主色占比" value={primaryPart} min={0} max={1} step={0.01} disabled={!linked}
+          display={percent(primaryPart)} onChange={setMix} />
+        <Range label="点缀占比" value={accentPart} min={0} max={1} step={0.01} disabled={!linked}
+          display={percent(accentPart)} onChange={v => setMix(1 - v)} />
+      </Layer>
       <div className="field"><span className="label">针叶</span>
         <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
           options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }]} />
