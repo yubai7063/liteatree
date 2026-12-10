@@ -141,7 +141,7 @@ function snowfall(count,scale=1) {
  * Render a tree from a resolved TreeConfig (see @tree/config).
  * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId), layout }
  * layout(): { top, bottom, elements } | null, the free band (canvas pixels) between the page's
- * heading text and its bottom buttons; portrait phones centre the enlarged photo in it.
+ * heading text and its bottom buttons; portrait phones frame the tree and centre the enlarged photo in it.
  */
 export function createWorld(element, initialConfig, options={}) {
   const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null }=options
@@ -168,6 +168,45 @@ export function createWorld(element, initialConfig, options={}) {
   controls.minPolarAngle=.55
   controls.maxPolarAngle=Math.PI*.55
   controls.target.set(0,.74,0)
+  // Portrait phones frame the tree inside the layout() band (camera distance plus a
+  // vertical view offset); desktop and landscape keep the upstream framing.
+  let userMoved=false, fitted=false
+  controls.addEventListener('start',()=>{userMoved=true})
+  const fitTarget=controls.target.clone()
+  const fitDirection=new T.Vector3(0,2.71,42).normalize()
+  const fitCamera=new T.PerspectiveCamera(40,1,.3,150)
+  // Topper tip, the gift pile's lowest front edge, and its left and right sides
+  // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
+  // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
+  const fitPoints=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  const fitPoint=new T.Vector3()
+  function measureFit(distance,w,h) {
+    fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
+    fitCamera.lookAt(fitTarget)
+    fitCamera.updateMatrixWorld()
+    let top=Infinity,bottom=-Infinity,left=Infinity,right=-Infinity
+    for(const point of fitPoints) {
+      fitPoint.copy(point).project(fitCamera)
+      const x=(fitPoint.x+1)/2*w, y=(1-fitPoint.y)/2*h
+      top=Math.min(top,y); bottom=Math.max(bottom,y); left=Math.min(left,x); right=Math.max(right,x)
+    }
+    return {top,bottom,width:right-left}
+  }
+  function portraitFit(w,h,band) {
+    if(!band)return null
+    const top=band.top+12, bottom=band.bottom-10
+    if(bottom-top<h*.3)return null
+    fitCamera.aspect=w/h
+    fitCamera.updateProjectionMatrix()
+    let near=8, far=140
+    for(let i=0;i<32;i++) {
+      const middle=(near+far)/2, size=measureFit(middle,w,h)
+      if(size.bottom-size.top<=bottom-top && size.width<=w*.98)far=middle
+      else near=middle
+    }
+    const size=measureFit(far,w,h)
+    return {distance:far,offsetY:(size.top+size.bottom)/2-(top+bottom)/2}
+  }
   const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
   const gallery=makeGallery(reduce,renderer)
@@ -274,16 +313,25 @@ export function createWorld(element, initialConfig, options={}) {
     camera.aspect=ratio
     fogNear=mobile?8:0
     scene.fog.near=config.terrain.fog.near+fogNear
-    if(!initialPosition) {
+    // Portrait phones: the tree and the enlarged photo share the free band, when there is a usable one.
+    const band=mobile && ratio<.9?layout():null
+    const framing=portraitFit(w,h,band)
+    if(framing && !userMoved) {
+      camera.position.copy(fitTarget).addScaledVector(fitDirection,framing.distance)
+      controls.maxDistance=Math.max(45,framing.distance*1.2)
+      camera.lookAt(controls.target)
+      initialPosition=fitted=true
+    } else if(!initialPosition || (fitted && !userMoved)) {
+      // First frame, or a fitted portrait view turned landscape: back to the upstream framing.
       camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):29.5)
+      controls.maxDistance=45
       camera.lookAt(controls.target)
       initialPosition=true
+      fitted=false
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
+    camera.setViewOffset(w,h,mobile?0:-w*.083,framing?framing.offsetY:mobile?h*.095:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
-    // Portrait phones: the enlarged photo goes in the free band, when there is a usable one.
-    const band=mobile && ratio<.9?layout():null
     galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
   }
   const observer=new ResizeObserver(resize)
