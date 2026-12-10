@@ -6,4 +6,5 @@ export { SUBDOMAIN_RE, RESERVED_SUBDOMAINS, checkSubdomainFormat, type Subdomain
 export { normalizeForMatch, findSensitive, configTexts } from './words'
 export { applyTheme, changedFields } from './edit'
 export { SKY_PRESET_LAYERS, SKY_PRESET_LABELS, THEME_SKY, applySkyPreset, matchSkyPreset, upgradeConfig } from './sky'
+export { stardustShares, COLOURED_SHARE } from './stardust'
 export { moonPhase, moonPhaseAt, MOON_SEASON, type MoonPhase } from './moon'

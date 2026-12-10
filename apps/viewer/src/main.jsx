@@ -98,6 +98,15 @@ function Help() {
   </div>
 }
 
+// The free band between the heading copy (with the countdown) and the bottom dock, in
+// pixels relative to the 3D canvas; the renderer centres an enlarged photo in it on portrait phones.
+function sceneLayout() {
+  const world=document.querySelector('.world'), hero=document.querySelector('.hero-copy'), dock=document.querySelector('.dock')
+  if(!world||!hero||!dock)return null
+  const base=world.getBoundingClientRect().top
+  return {top:hero.getBoundingClientRect().bottom-base,bottom:dock.getBoundingClientRect().top-base,elements:[hero,dock]}
+}
+
 function App({ config }) {
   const { text, audio:{tracks} }=config
   const [intro,setIntro]=useState(!preview)
@@ -114,7 +123,7 @@ function App({ config }) {
   // The scene module loads asynchronously; a config that arrives meanwhile (preview postMessage) must not be lost.
   const latestConfig=useRef(config)
   latestConfig.current=config
-  const sound=useSound(level)
+  const sound=useSound(level,config.audio.autoplay)
   const track=tracks[trackIndex]
   const photos=config.gallery.photos
   // The renderer reports an assetId; the console preview never opens the full-screen view.
@@ -132,7 +141,7 @@ function App({ config }) {
     let cancelled=false
     loadScene().then(({createWorld})=>{
       if(cancelled)return
-      world.current=createWorld(view.current,latestConfig.current,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,onOpenPhoto:id=>openPhoto.current(id),resolveAsset:mediaUrl})
+      world.current=createWorld(view.current,latestConfig.current,{mode:preview?'preview':'view',lite,hand,audio:level,onStatus:setStatus,onOpenPhoto:id=>openPhoto.current(id),resolveAsset:mediaUrl,layout:sceneLayout})
       world.current.setMode(mode)
     }).catch(error=>{
       if(cancelled)return

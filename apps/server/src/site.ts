@@ -11,6 +11,11 @@ import { assetIdsOf, refreshReferenced } from './sites'
 
 export const QUOTA_BYTES = 1024 ** 3
 
+/** Stored configs predating a field get its default; anything that no longer validates goes out as stored. */
+function filled(config: TreeConfig): TreeConfig {
+  try { return resolveConfig(config) } catch { return config }
+}
+
 interface SiteRow {
   id: string
   subdomain: string
@@ -48,8 +53,8 @@ export function siteRoutes(deps: Deps) {
       subdomain: site.subdomain,
       url: `${deps.env.https ? 'https' : 'http'}://${site.subdomain}.${deps.env.domain}${hostPort(c)}`,
       status: site.status,
-      draft: site.draft_config,
-      published: site.published,
+      draft: filled(site.draft_config),
+      published: site.published && filled(site.published),
       publishedAt: site.published_at,
       revision: site.revision,
       hasPassword: site.password_hash !== null,

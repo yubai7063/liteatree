@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 
-export function useSound(level) {
-  const element=useRef(null), graph=useRef(null), requested=useRef(true), revision=useRef(0), localUrl=useRef(null)
+// autoplay (TreeConfig.audio.autoplay): try to play on arrival; when the browser blocks it, the first tap or touch
+// anywhere (unlock) starts it. Off: nothing plays until the visitor presses the music button.
+export function useSound(level, autoplay=true) {
+  const element=useRef(null), graph=useRef(null), requested=useRef(autoplay), revision=useRef(0), localUrl=useRef(null)
   const [playing,setPlaying]=useState(false)
   const [blocked,setBlocked]=useState(false)
   const [title,setTitle]=useState('')
@@ -84,7 +86,12 @@ export function useSound(level) {
     audio.addEventListener('pause',stop)
     audio.addEventListener('error',error)
     audio.volume=.58
-    play()
+    // WeChat's in-app browser allows playback once its JS bridge is ready.
+    const bridge=()=>{if(requested.current && audio.paused)play()}
+    if(requested.current) {
+      play()
+      document.addEventListener('WeixinJSBridgeReady',bridge)
+    }
     let frame
     function analyse(){
       const chain=graph.current
@@ -99,6 +106,7 @@ export function useSound(level) {
     frame=requestAnimationFrame(analyse)
     return ()=>{
       revision.current++
+      document.removeEventListener('WeixinJSBridgeReady',bridge)
       audio.pause()
       audio.removeEventListener('playing',start)
       audio.removeEventListener('pause',stop)

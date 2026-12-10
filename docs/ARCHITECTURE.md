@@ -169,19 +169,32 @@ TreeConfig {
              glow:     { enabled, intensity, height, colors: [天边, 光带, 上方] },
              moon:     { enabled } }                               // 滑块都是 0..1
   terrain: { type: 'mountains' | 'forest' | 'town' | 'none', palette: string[], fog: { color, near, far } }
-  tree:    { primary, accent, needles: 'spruce' | 'frost' | 'emerald', particles: number,
-             topper: 'star' | 'snowflake' | 'heart' }
-  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice' }
+  tree:    { primary, primaryEnabled, primaryBrightness: 0..1,
+             accent, accentEnabled, accentBrightness: 0..1,
+             colorMix: 0..1,                                     // 彩色星尘里主色的占比，点缀色 = 1 − colorMix
+             needles: 'spruce' | 'frost' | 'emerald', particles: number,
+             topper: 'star' | 'snowflake' | 'heart',
+             rotate: { enabled, speed: 0..1 },                   // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
+             assemble,                                           // 开场动画：星尘、彩球和礼物盘旋聚成树；关掉直接显示完整的树
+             burstSize: 0..1 }                                   // 绽放范围：光球内核和外圈 ×0.9..1.8，默认 0.5 = ×1.35
+  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
+             garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
   effects: { bloom: 0..1 }
   text:    { pageTitle, name, message, introText,
              countdown: { enabled, target: 'christmas' | ISODate, label } }
   gallery: { photos: [{ assetId, caption }] }          // 顺序即展示顺序
-  audio:   { tracks: [{ assetId | 'default', title }] }
+  audio:   { autoplay, tracks: [{ assetId | 'default', title }] }   // autoplay 被浏览器拦截时，访客第一次点击或触摸页面时开始播放
 }
 ```
 
 **天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
+
+**主色与点缀色**（2026-12-10）：星尘由主色、点缀色、暖白和淡蓝组成（原版 62:18:12:8）。暖白和淡蓝固定占 20%（12% + 8%），其余 80% 是彩色星尘，按 `colorMix` 分给主色（colorMix）和点缀色（1 − colorMix），两者合计始终 100%，控制台的两个占比滑块联动（`stardustShares`，`packages/config/src/stardust.ts`）。关掉一种颜色时另一种占满彩色部分，两个滑块显示固定的 100% / 0% 并禁用；两个都关掉时星尘只有暖白和淡蓝。旧数据的 `primaryShare` / `accentShare`（各自占整个星尘）由 `resolveConfig` 按比例换成 `colorMix`（点缀色先按原来的规则截到 1 − 主色；只有 `accentShare` 时主色按原版 62/82 计）。`primaryBrightness` / `accentBrightness` 为 0 时与原版同亮同大，往上同时提高亮度下限、上限和粒子大小。默认 colorMix 0.61（即原来的 55 : 35），主色亮度 0.4，最终星尘为主色约 49%、点缀色约 31%、暖白 12%、淡蓝 8%。`decor.garlandAccent` 打开后，灯串小灯按 `share` 的比例换成点缀色：先换原本的彩色小灯（`tintOf` 的 accent 位置，约 18%），再换普通小灯，白色闪光灯不变。旧数据缺这些字段时由 `resolveConfig` 补默认值（`GET /api/site` 返回的草稿和发布版本也经过它）。
+
+**开场动画**（2026-12-10）：`tree.assemble` 控制查看页的漩涡聚合开场（渲染器 `assemble` 从 0 到 1，约 4.2 秒）。关掉时 `assemble` 一开始就是 1，星尘、彩球、礼物、灯串、树顶和照片都直接在最终位置；开场页「轻点进入」和其后出现的按钮不受影响。控制台预览默认跳过开场，切换开关时：打开会重播一遍，关掉立即显示完整的树。`prefers-reduced-motion` 时始终跳过。
+
+**绽放范围**（2026-12-10）：绽放时星尘聚成以树为中心的光球（约 68% 在内核，其余散在外圈）。渲染器按镜头距离和可见宽高算出基准大小（内核 min(7, 半宽×0.86, 半高×0.62)，外圈 min(9.8, 半宽×1.15, 半高×0.85)，取自 aurora-noel），再乘 `0.9 + 0.9 × burstSize`。乘完再按画面留出的空间封顶：竖屏手机的内核不超出祝福语与底部按钮之间的空白带（×0.92，外圈 ×1.15），桌面和横屏不超出画面高度（内核 ×1，外圈 ×1.5，两侧可以溢出）。所以手机上空白带有限，默认档以上变化不大。缩放镜头时随时重算。控制台色板每组 8 到 10 个颜色；已存的颜色不在列表里时，以「当前颜色」排在最前，仍显示为选中。
 
 **版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6；雪量减半（新刻度上限是原来的 5 倍）。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
 

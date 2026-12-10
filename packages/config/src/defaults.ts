@@ -29,9 +29,22 @@ export const DEFAULT_CONFIG: TreeConfig = {
   tree: {
     primary: '#ffd98a',
     accent: '#ff5964',
+    // Upstream gave the primary 62% of the stardust; with the accent's 35% beside it that fell to 49%.
+    // The default lifts it to 55% and brightens it; brightness 0 is the upstream primary.
+    primaryEnabled: true,
+    primaryBrightness: 0.4,
+    // Upstream gave the accent 18% of the stardust at the primary's brightness (accentBrightness 0).
+    accentEnabled: true,
+    // Primary 61 : accent 39 of the coloured 80%, the 55 : 35 these two had before colorMix.
+    colorMix: 0.61,
+    accentBrightness: 0.6,
     needles: 'spruce',
     particles: 6000,
     topper: 'star',
+    rotate: { enabled: true, speed: 0.5 },
+    assemble: true,
+    // 0.5 = 1.35x the ball first shipped on 2026-12-10.
+    burstSize: 0.5,
   },
   decor: {
     boxes: 220,
@@ -39,6 +52,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     boxColors: ['#a02a41', '#2d7561'],
     bellColor: '#f2c14e',
     garland: 'warm',
+    garlandAccent: { enabled: false, share: 0.4 },
   },
   // Snow 0.5 is the version 1 maximum (2000 flakes); above it the count climbs to 5× that (renderer scene.js).
   weather: { snow: 0.35 },
@@ -51,5 +65,5 @@ export const DEFAULT_CONFIG: TreeConfig = {
     countdown: { enabled: true, target: 'christmas', label: '距离圣诞节' },
   },
   gallery: { photos: [] },
-  audio: { tracks: [{ assetId: 'default', title: 'Silent Night · Music Box' }] },
+  audio: { autoplay: true, tracks: [{ assetId: 'default', title: 'Silent Night · Music Box' }] },
 }

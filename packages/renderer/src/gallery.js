@@ -122,16 +122,23 @@ export function makeGallery(reduce, renderer) {
   const pointer = new T.Vector2(), anchor = new T.Vector2()
   const releasePoint = new T.Vector2()
   const desired = new T.Vector3(), preview = new T.Vector3(), projected = new T.Vector3()
+  const edge = new T.Vector3(), cameraRight = new T.Vector3(), worldScale = new T.Vector3()
+  const spot = new T.Vector3(), aim = new T.Vector3(), cameraInverse = new T.Quaternion(), rootScale = new T.Vector3()
   const facing = new T.Quaternion(), desiredRotation = new T.Quaternion(), pitch = new T.Quaternion()
   const up = new T.Vector3(0, 1, 0)
   const envMap = frameEnvironment(renderer)
   const maxAnisotropy = renderer.capabilities.getMaxAnisotropy()
   const frameModel = metalFrame(envMap, brushedMetal())
+  // Stable hit proxy on the card's group, not on the flipping pivot: the thin frame box
+  // turns edge-on mid-flip and the ray used to miss it, which dropped the hover.
+  const hitPlane = new T.PlaneGeometry(1.34, 1.34)
+  const hitMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide })
   const loader = new T.TextureLoader()
   const results = []
   let hitTargets = [], hovered = null, grabbed = null, tapped = null, selected = null
   let grabbedByHand = false, releasedPhoto = null, pinchLostAt = null
   let lastHitAt = 0
+  let anchorRadius = .1
   let holdClock = 0
   let nextPosition = 0
 
@@ -156,8 +163,13 @@ export function makeGallery(reduce, renderer) {
       const frame = frameModel.make()
       frame.box.userData.id = item.id
       group.add(frame.pivot)
+      const hit = new T.Mesh(hitPlane, hitMaterial)
+      hit.visible = false
+      hit.position.z = .06
+      hit.userData.id = item.id
+      group.add(hit)
       root.add(group)
-      const card = {...frame, group, home, index, angle, id: item.id, flipTime: 1}
+      const card = {...frame, hit, group, home, index, angle, id: item.id, flipTime: 1, focus: 0}
       cards.set(item.id, card)
       loader.load(item.url, texture => {
         if (cards.get(item.id) !== card) {
@@ -179,7 +191,7 @@ export function makeGallery(reduce, renderer) {
         card.art.material.needsUpdate = true
       }, undefined, () => {})
     }
-    hitTargets = [...cards.values()].map(card => card.box)
+    hitTargets = [...cards.values()].map(card => card.hit)
     if (!cards.has(tapped)) tapped = null
     if (!cards.has(hovered)) hovered = null
     if (!cards.has(grabbed)) grabbed = null
@@ -210,6 +222,57 @@ export function makeGallery(reduce, renderer) {
     return best ?? cards.keys().next().value ?? null
   }
 
+  // The card's on-screen radius when the hover starts (NDC y units, x scaled by aspect):
+  // the mouse's sticky zone, since the hovered card flies away from under the pointer.
+  function screenRadius(camera, card) {
+    card.group.getWorldPosition(projected)
+    cameraRight.set(1, 0, 0).applyQuaternion(camera.quaternion)
+    card.group.getWorldScale(worldScale)
+    edge.copy(projected).addScaledVector(cameraRight, .67 * worldScale.x)
+    projected.project(camera)
+    edge.project(camera)
+    return Math.abs(edge.x - projected.x) * camera.aspect
+  }
+  function pointerDistance(camera) {
+    return Math.hypot((pointer.x - anchor.x) * camera.aspect, pointer.y - anchor.y)
+  }
+
+  // Where the enlarged card sits, from the real frustum and canvas size: the whole frame
+  // keeps a 7% margin inside the view. Desktop keeps the upstream spot and size and only
+  // shrinks or moves when it does not fit; portrait phones centre it in the band between
+  // the wish text and the bottom dock, at most 70% of the screen width.
+  // view: { width, height, band: { top, bottom } | null } in canvas pixels.
+  const previewMargin = .07
+  const phoneFrameWidth = .70
+  function previewSpot(camera, view) {
+    spot.set(.10, -.14, -5.4).applyQuaternion(camera.quaternion).add(camera.position)
+    if (!view?.width || !view?.height) return spot
+    const { width, height, band } = view
+    root.getWorldScale(rootScale)
+    const frameSize = 1.34 * 1.3 * rootScale.x
+    const focal = height / 2 / Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.zoom
+    aim.copy(spot).project(camera)
+    let x = (aim.x + 1) / 2 * width, y = (1 - aim.y) / 2 * height
+    let size = frameSize * focal / 5.4
+    let top = 0, bottom = height
+    if (band) {
+      top = band.top
+      bottom = band.bottom
+      x = width / 2
+      y = (top + bottom) / 2
+    }
+    size = Math.min(size, width * (1 - 2 * previewMargin), (bottom - top) * (1 - 2 * previewMargin))
+    if (band) size = Math.min(size, width * phoneFrameWidth)
+    const half = size / 2
+    x = T.MathUtils.clamp(x, width * previewMargin + half, width * (1 - previewMargin) - half)
+    y = T.MathUtils.clamp(y, top + (bottom - top) * previewMargin + half, bottom - (bottom - top) * previewMargin - half)
+    const depth = frameSize * focal / size
+    aim.set(x / width * 2 - 1, 1 - y / height * 2, .5).unproject(camera).sub(camera.position).normalize()
+    cameraInverse.copy(camera.quaternion).invert()
+    const forward = -projected.copy(aim).applyQuaternion(cameraInverse).z
+    return spot.copy(camera.position).addScaledVector(aim, depth / forward)
+  }
+
   // Touch: the first tap pulls a card close, a second tap on that card asks to open it.
   // Returns { hit, open } where open is the card id to open full-screen, or null.
   function tap(camera, x, y) {
@@ -219,7 +282,7 @@ export function makeGallery(reduce, renderer) {
     return { hit: hit !== null, open: again ? hit : null }
   }
 
-  function frame(camera, input, time, dt, orbitAngle) {
+  function frame(camera, input, time, dt, orbitAngle, view) {
     // time 在“减少动效”模式下不推进，抓取宽限单独计时
     holdClock += dt
     if (grabbedByHand) {
@@ -249,10 +312,19 @@ export function makeGallery(reduce, renderer) {
     const hit = canHover ? target : null
     if (!canHover) {
       hovered = null
+    } else if (!input.hand && hovered && (hit === hovered || pointerDistance(camera) < anchorRadius)) {
+      // Mouse: the hovered card flies to the camera and flips, so nothing is left to hit
+      // where it was. Keep the hover while the pointer stays within the card's original
+      // footprint or rests on the enlarged card.
+      lastHitAt = holdClock
+    } else if (!input.hand && hovered && !hit) {
+      // A short grace after leaving the sticky zone, so grazing an edge does not flicker.
+      if (holdClock - lastHitAt > .15) hovered = null
     } else if (hit) {
       if (hit !== hovered) {
         hovered = hit
         anchor.copy(pointer)
+        if (!input.hand) anchorRadius = Math.max(.05, screenRadius(camera, cards.get(hit)) * 1.1)
       }
       lastHitAt = holdClock
     } else if (hovered) {
@@ -273,10 +345,10 @@ export function makeGallery(reduce, renderer) {
     selected = selection
 
     root.getWorldQuaternion(facing).invert().multiply(camera.quaternion)
-    if (selected) {
-      preview.set(.10, -.14, -5.4).applyQuaternion(camera.quaternion).add(camera.position)
-      root.worldToLocal(preview)
-    }
+    // Recomputed every frame in the tree's local space: each card blends between its home
+    // and the preview spot by its focus, so the enlarged card tracks the camera exactly while
+    // the tree turns instead of trailing behind.
+    root.worldToLocal(preview.copy(previewSpot(camera, view)))
 
     const movement = 1 - Math.exp(-dt * 5.6)
     const alignment = 1 - Math.exp(-dt * 9)
@@ -284,10 +356,12 @@ export function makeGallery(reduce, renderer) {
       const active = card.id === selected
       desired.copy(card.home)
       if (!reduce) desired.y += Math.sin(time * .92 + card.index * 1.3) * .16
-      if (active) desired.copy(preview)
+      card.focus = T.MathUtils.damp(card.focus, active ? 1 : 0, 5.6, dt)
+      if (card.focus < .0005) card.focus = 0
+      desired.lerp(preview, card.focus)
       const tilt = active ? 0 : Math.sin(orbitAngle + card.angle) * .36
       desiredRotation.copy(facing).multiply(pitch.setFromAxisAngle(up, tilt))
-      card.group.position.lerp(desired, movement)
+      card.group.position.lerp(desired, card.focus > 0 ? 1 : movement)
       card.group.quaternion.slerp(desiredRotation, alignment)
       card.group.scale.setScalar(T.MathUtils.damp(card.group.scale.x, active ? 1.3 : .87, 5.6, dt))
 
@@ -305,6 +379,8 @@ export function makeGallery(reduce, renderer) {
     dispose() {
       update([])
       frameModel.dispose()
+      hitPlane.dispose()
+      hitMaterial.dispose()
     },
   }
 }

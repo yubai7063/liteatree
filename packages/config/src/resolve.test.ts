@@ -46,6 +46,29 @@ describe('TreeConfig', () => {
     expect(safeResolveConfig({ weather: { snow: 3 } })).toEqual({ config: DEFAULT_CONFIG, ok: false })
   })
 
+  it('fills the accent and garland fields on data saved before they existed', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as any
+    delete old.tree.accentEnabled; delete old.tree.colorMix; delete old.tree.accentBrightness
+    delete old.tree.primaryEnabled; delete old.tree.primaryBrightness
+    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.tree.assemble; delete old.tree.burstSize; delete old.audio.autoplay
+    const config = resolveConfig({ ...old, theme: 'twilight-town' })
+    expect(config.tree).toMatchObject({ accentEnabled: true, colorMix: 0.61, accentBrightness: 0.6 })
+    expect(config.tree).toMatchObject({ primaryEnabled: true, primaryBrightness: 0.4 })
+    expect(config.decor.garlandAccent).toEqual({ enabled: false, share: 0.4 })
+    expect(config.tree.rotate).toEqual({ enabled: true, speed: 0.5 })
+    expect(config.tree.assemble).toBe(true)
+    expect(config.tree.burstSize).toBe(0.5)
+    expect(config.audio.autoplay).toBe(true)
+  })
+
+  it('bounds the colour mix', () => {
+    expect(resolveConfig({ tree: { colorMix: 1 } }).tree.colorMix).toBe(1)
+    expect(() => resolveConfig({ tree: { colorMix: 1.01 } })).toThrow()
+    expect(() => resolveConfig({ decor: { garlandAccent: { share: 1.2 } } })).toThrow()
+    expect(() => resolveConfig({ tree: { assemble: 'yes' } })).toThrow()
+    expect(() => resolveConfig({ tree: { burstSize: 1.1 } })).toThrow()
+  })
+
   it('accepts an ISO countdown target', () => {
     const config = resolveConfig({ text: { countdown: { target: '2027-01-01T00:00:00+08:00' } } })
     expect(config.text.countdown.target).toBe('2027-01-01T00:00:00+08:00')

@@ -9,7 +9,7 @@ import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
 import { Dialog, Seg, Switch } from '../ui/kit'
-import { accents, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
+import { accents, bellColors, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
 
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
@@ -62,15 +62,15 @@ function Swatches<T>({ label, list, value, onChange }: { label: string; list: Sw
   )
 }
 
-function Range({ label, value, min, max, step, display, onChange }: {
-  label: string; value: number; min: number; max: number; step: number; display: string; onChange: (v: number) => void
+function Range({ label, value, min, max, step, display, onChange, disabled }: {
+  label: string; value: number; min: number; max: number; step: number; display: string; onChange: (v: number) => void; disabled?: boolean
 }) {
   const id = 'r-' + label
   return (
-    <div className="range">
+    <div className="range" data-disabled={disabled || undefined}>
       <label className="label" htmlFor={id}>{label}</label>
       <output htmlFor={id} className="num">{display}</output>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} />
+      <input id={id} type="range" min={min} max={max} step={step} value={value} disabled={disabled} onChange={e => onChange(Number(e.target.value))} />
     </div>
   )
 }
@@ -176,15 +176,38 @@ export function TreePane({ config, edit }: PaneProps) {
   const { tree, decor } = config
   const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
   const setDecor = (patch: Partial<TreeConfig['decor']>) => edit(c => ({ ...c, decor: { ...c.decor, ...patch } }))
+  // Linked shares of the coloured stardust: primary colorMix, accent 1 − colorMix. A colour switched off hands the
+  // whole coloured part to the other; both sliders then show that fixed split and are disabled.
+  const linked = tree.primaryEnabled && tree.accentEnabled
+  const primaryPart = tree.primaryEnabled ? (tree.accentEnabled ? tree.colorMix : 1) : 0
+  const accentPart = tree.accentEnabled ? (tree.primaryEnabled ? 1 - tree.colorMix : 1) : 0
+  const setMix = (primary: number) => setTree({ colorMix: Math.round(Math.min(1, Math.max(0, primary)) * 100) / 100 })
+  const percent = (v: number) => `${Math.round(v * 100)}%`
   return <>
     <h3>树与装饰</h3>
     <p className="lede">改动会立刻出现在预览里。</p>
     <section className="grp">
       <h4>树</h4>
-      <div className="two">
+      <div className="colorset">
         <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
-        <Swatches label="点缀色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
+        <Layer title="主色星尘" hint="星尘里的主要颜色" on={tree.primaryEnabled} onToggle={primaryEnabled => setTree({ primaryEnabled })}>
+          <Range label="主色亮度" value={tree.primaryBrightness} min={0} max={1} step={0.01}
+            display={level(tree.primaryBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={primaryBrightness => setTree({ primaryBrightness })} />
+        </Layer>
       </div>
+      <div className="colorset">
+        <Swatches label="点缀色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
+        <Layer title="点缀星尘" hint="混在星尘里的第二种颜色" on={tree.accentEnabled} onToggle={accentEnabled => setTree({ accentEnabled })}>
+          <Range label="点缀亮度" value={tree.accentBrightness} min={0} max={1} step={0.01}
+            display={level(tree.accentBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={accentBrightness => setTree({ accentBrightness })} />
+        </Layer>
+      </div>
+      <Layer title="彩色星尘占比" hint="主色和点缀色的占比互相关联，合计 100%，调整一个时另一个会自动变化。暖白和淡蓝固定约占星尘的 20%。" on>
+        <Range label="主色占比" value={primaryPart} min={0} max={1} step={0.01} disabled={!linked}
+          display={percent(primaryPart)} onChange={setMix} />
+        <Range label="点缀占比" value={accentPart} min={0} max={1} step={0.01} disabled={!linked}
+          display={percent(accentPart)} onChange={v => setMix(1 - v)} />
+      </Layer>
       <div className="field"><span className="label">针叶</span>
         <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
           options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }]} />
@@ -195,6 +218,17 @@ export function TreePane({ config, edit }: PaneProps) {
         <Seg label="树顶" value={tree.topper} onChange={topper => setTree({ topper })}
           options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }]} />
       </div>
+      <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
+        onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
+        <Range label="旋转速度" value={tree.rotate.speed} min={0} max={1} step={0.05}
+          display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
+          onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
+      </Layer>
+      <Range label="绽放范围" value={tree.burstSize} min={0} max={1} step={0.05}
+        display={tree.burstSize === 0.5 ? '默认' : level(tree.burstSize, ['较小', '略小', '较大', '很大'])}
+        onChange={burstSize => setTree({ burstSize })} />
+      <Layer title="开场动画" hint="打开页面时星光、彩球和礼物盘旋聚成树；关掉后直接显示完整的树" on={tree.assemble}
+        onToggle={assemble => setTree({ assemble })} />
     </section>
     <section className="grp">
       <h4>礼盒与彩球</h4>
@@ -203,11 +237,17 @@ export function TreePane({ config, edit }: PaneProps) {
       <Range label="彩球数量" value={decor.bells} min={LIMITS.ornaments.min} max={LIMITS.ornaments.max} step={10}
         display={String(decor.bells)} onChange={bells => setDecor({ bells })} />
       <Swatches label="礼盒配色" list={boxColors(config)} value={decor.boxColors} onChange={boxColors => setDecor({ boxColors })} />
+      <Swatches label="彩球主色" list={bellColors(config)} value={decor.bellColor} onChange={bellColor => setDecor({ bellColor })} />
     </section>
     <section className="grp">
       <h4>灯串</h4>
       <Seg label="灯串" value={decor.garland} onChange={garland => setDecor({ garland })}
         options={[{ value: 'warm', label: '暖光' }, { value: 'candy', label: '糖果' }, { value: 'ice', label: '冰蓝' }]} />
+      <Layer title="跟随点缀色" hint="比例低时先换彩色小灯，再往上换普通小灯" on={decor.garlandAccent.enabled}
+        onToggle={enabled => setDecor({ garlandAccent: { ...decor.garlandAccent, enabled } })}>
+        <Range label="跟随比例" value={decor.garlandAccent.share} min={0} max={1} step={0.05}
+          display={`${Math.round(decor.garlandAccent.share * 100)}%`} onChange={share => setDecor({ garlandAccent: { ...decor.garlandAccent, share } })} />
+      </Layer>
     </section>
   </>
 }

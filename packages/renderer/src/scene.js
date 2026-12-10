@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
-import { makeTree, startY } from './tree'
+import { burstCenterY, makeTree, startY } from './tree'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
 
@@ -23,8 +23,12 @@ function treeSettings(config, lite) {
     boxes:lite?Math.round(decor.boxes*80/220):decor.boxes,
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
+    primaryEnabled:tree.primaryEnabled, primaryBrightness:tree.primaryBrightness, colorMix:tree.colorMix,
+    accentEnabled:tree.accentEnabled, accentBrightness:tree.accentBrightness,
+    garlandAccent:decor.garlandAccent.enabled, garlandAccentShare:decor.garlandAccent.share,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
+    rotate:tree.rotate.enabled, rotateSpeed:tree.rotate.speed,
   }
 }
 // Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%
@@ -39,6 +43,10 @@ function snowCount(config,lite) {
 
 const TAU=Math.PI*2
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
+// Burst ball limits (sizeBurst) as fractions of the room above and below the ball's centre on screen. Portrait phones:
+// the free band between the heading and the dock (the shell may reach a little past it). Desktop and landscape: the
+// screen height (the heading sits to the left, so the core may fill it; the shell may spill past the edges).
+const ROOM={ band:{core:.92,shell:1.15}, screen:{core:1,shell:1.5} }
 
 class WorldPass extends Pass {
   constructor(sky, scene, camera) {
@@ -139,10 +147,12 @@ function snowfall(count,scale=1) {
 
 /**
  * Render a tree from a resolved TreeConfig (see @tree/config).
- * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId) }
+ * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId), layout }
+ * layout(): { top, bottom, elements } | null, the free band (canvas pixels) between the page's
+ * heading text and its bottom buttons; portrait phones frame the tree and centre the enlarged photo in it.
  */
 export function createWorld(element, initialConfig, options={}) {
-  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb' }=options
+  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -156,6 +166,8 @@ export function createWorld(element, initialConfig, options={}) {
   scene.fog=new T.Fog(config.terrain.fog.color,config.terrain.fog.near,config.terrain.fog.far)
   const camera=new T.PerspectiveCamera(40,1,.3,150)
   let initialPosition=false
+  const burstCentre=new T.Vector3(0,burstCenterY,0)
+  let galleryView=null
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enablePan=false
   controls.enableDamping=!reduce
@@ -165,6 +177,45 @@ export function createWorld(element, initialConfig, options={}) {
   controls.minPolarAngle=.55
   controls.maxPolarAngle=Math.PI*.55
   controls.target.set(0,.74,0)
+  // Portrait phones frame the tree inside the layout() band (camera distance plus a
+  // vertical view offset); desktop and landscape keep the upstream framing.
+  let userMoved=false, fitted=false
+  controls.addEventListener('start',()=>{userMoved=true})
+  const fitTarget=controls.target.clone()
+  const fitDirection=new T.Vector3(0,2.71,42).normalize()
+  const fitCamera=new T.PerspectiveCamera(40,1,.3,150)
+  // Topper tip, the gift pile's lowest front edge, and its left and right sides
+  // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
+  // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
+  const fitPoints=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  const fitPoint=new T.Vector3()
+  function measureFit(distance,w,h) {
+    fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
+    fitCamera.lookAt(fitTarget)
+    fitCamera.updateMatrixWorld()
+    let top=Infinity,bottom=-Infinity,left=Infinity,right=-Infinity
+    for(const point of fitPoints) {
+      fitPoint.copy(point).project(fitCamera)
+      const x=(fitPoint.x+1)/2*w, y=(1-fitPoint.y)/2*h
+      top=Math.min(top,y); bottom=Math.max(bottom,y); left=Math.min(left,x); right=Math.max(right,x)
+    }
+    return {top,bottom,width:right-left}
+  }
+  function portraitFit(w,h,band) {
+    if(!band)return null
+    const top=band.top+12, bottom=band.bottom-10
+    if(bottom-top<h*.3)return null
+    fitCamera.aspect=w/h
+    fitCamera.updateProjectionMatrix()
+    let near=8, far=140
+    for(let i=0;i<32;i++) {
+      const middle=(near+far)/2, size=measureFit(middle,w,h)
+      if(size.bottom-size.top<=bottom-top && size.width<=w*.98)far=middle
+      else near=middle
+    }
+    const size=measureFit(far,w,h)
+    return {distance:far,offsetY:(size.top+size.bottom)/2-(top+bottom)/2}
+  }
   const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
   const gallery=makeGallery(reduce,renderer)
@@ -207,8 +258,10 @@ export function createWorld(element, initialConfig, options={}) {
     composer.addPass(bloom)
     composer.addPass(output)
   }
-  let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstWidth=1, status='', disposed=false
-  let assemble=(reduce || options.mode==='preview')?1:0
+  let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstRadius=7, burstCore=7, status='', disposed=false
+  // Opening assembly (0 → 1 over 4.2 s). Skipped with reduced motion, in the console preview and when tree.assemble is off;
+  // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
+  let assemble=(reduce || options.mode==='preview' || !config.tree.assemble)?1:0
   let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
@@ -262,7 +315,6 @@ export function createWorld(element, initialConfig, options={}) {
     const w=element.clientWidth,h=element.clientHeight
     if(!w||!h)return
     const mobile=w<760, ratio=w/h
-    burstWidth=T.MathUtils.clamp(ratio*.81,.43,1)
     pixels=Math.min(lite?1:1.45,window.devicePixelRatio||1)
     renderer.setPixelRatio(pixels)
     renderer.setSize(w,h,false)
@@ -271,17 +323,56 @@ export function createWorld(element, initialConfig, options={}) {
     camera.aspect=ratio
     fogNear=mobile?8:0
     scene.fog.near=config.terrain.fog.near+fogNear
-    if(!initialPosition) {
+    // Portrait phones: the tree and the enlarged photo share the free band, when there is a usable one.
+    const band=mobile && ratio<.9?layout():null
+    const framing=portraitFit(w,h,band)
+    if(framing && !userMoved) {
+      camera.position.copy(fitTarget).addScaledVector(fitDirection,framing.distance)
+      controls.maxDistance=Math.max(45,framing.distance*1.2)
+      camera.lookAt(controls.target)
+      initialPosition=fitted=true
+    } else if(!initialPosition || (fitted && !userMoved)) {
+      // First frame, or a fitted portrait view turned landscape: back to the upstream framing.
       camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):29.5)
+      controls.maxDistance=45
       camera.lookAt(controls.target)
       initialPosition=true
+      fitted=false
     }
-    camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
+    camera.setViewOffset(w,h,mobile?0:-w*.083,framing?framing.offsetY:mobile?h*.095:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
+    galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
+    burstReach=-1
+    sizeBurst()
+  }
+  // Burst ball sized from the camera's distance to its centre and the visible half extents, so it stays whole
+  // on screen: a dense core plus a looser outer shell (aurora-noel's factors; portrait phones are framed by
+  // portraitFit above). Runs after the camera and view offset are settled, and again whenever the camera
+  // distance changes outside resize (zoom), from tick().
+  // tree.burstSize 0..1 scales both by 0.9..1.8 (0.5 → 1.35). However large, the core stays inside the free band
+  // between the heading and the dock (portrait) or the screen, so it keeps clear of the countdown and buttons.
+  let burstReach=0, burstScale=0
+  const burstOnScreen=new T.Vector3()
+  function sizeBurst() {
+    const reach=camera.position.distanceTo(burstCentre), scale=.9+.9*config.tree.burstSize
+    if(Math.abs(reach-burstReach)<1e-4 && scale===burstScale)return
+    burstReach=reach; burstScale=scale
+    const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*camera.aspect
+    // Room above and below the centre, in world units at its depth.
+    const h=galleryView?.height||element.clientHeight||1, band=galleryView?.band
+    camera.updateMatrixWorld()
+    const y=(1-burstOnScreen.copy(burstCentre).project(camera).y)/2*h, perPixel=2*halfHeight/h
+    const coreRoom=Math.max(0,band?Math.min(y-band.top,band.bottom-y):Math.min(y,h-y))*perPixel
+    const room=band?ROOM.band:ROOM.screen
+    burstCore=Math.max(3,Math.min(Math.min(7,halfWidth*.86,halfHeight*.62)*scale,coreRoom*room.core))
+    burstRadius=Math.max(burstCore,Math.min(Math.min(9.8,halfWidth*1.15,halfHeight*.85)*scale,coreRoom*room.shell))
   }
   const observer=new ResizeObserver(resize)
   observer.observe(element)
+  for(const node of layout()?.elements??[])observer.observe(node)
+  // Mobile browser toolbars change the visible height without resizing any element.
+  window.visualViewport?.addEventListener('resize',resize)
   resize()
 
   function tick(now) {
@@ -291,6 +382,7 @@ export function createWorld(element, initialConfig, options={}) {
     prev=now
     if(!reduce)time+=dt
     controls.update()
+    sizeBurst()
     const current=hand.current
     const control=current.present && !mouse.pinch
       ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
@@ -319,12 +411,12 @@ export function createWorld(element, initialConfig, options={}) {
     const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
-    tree.frame({time,dt,spread,burstWidth,floating,audio:level,pixels,reduce,assemble})
+    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
-    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
+    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
     const next=burst?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
@@ -362,6 +454,8 @@ export function createWorld(element, initialConfig, options={}) {
       scene.add(snow)
     }
     if(next.gallery.photos!==previous.gallery.photos)setPhotos(next)
+    // Switching the opening animation (console preview): on replays it, off shows the finished tree.
+    if(next.tree.assemble!==previous.tree.assemble)assemble=next.tree.assemble && !reduce?0:1
   }
 
   return {
@@ -377,6 +471,7 @@ export function createWorld(element, initialConfig, options={}) {
       disposed=true
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      window.visualViewport?.removeEventListener('resize',resize)
       controls.dispose()
       surface.removeEventListener('pointermove',coordinates)
       surface.removeEventListener('pointerleave',leave)
