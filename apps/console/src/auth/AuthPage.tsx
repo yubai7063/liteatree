@@ -18,6 +18,25 @@ export function formatToken(raw: string) {
   return body ? 'XMAS-' + body.match(/.{1,4}/g)!.join('-') : ''
 }
 
+/** Opens the shop in a centred phone-sized popup; falls back to a new tab when popups are blocked or unsupported (phones, WeChat). */
+function openBuy(url: string) {
+  const w = 420, h = 760
+  const narrow = window.matchMedia('(max-width: 760px)').matches || /MicroMessenger/i.test(navigator.userAgent)
+  if (!narrow) {
+    const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2))
+    const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2))
+    const popup = window.open(url, 'tree-buy', `popup=yes,width=${w},height=${h},left=${left},top=${top}`)
+    if (popup) {
+      popup.opener = null
+      popup.focus()
+      return
+    }
+  }
+  const tab = window.open(url, '_blank')
+  if (tab) tab.opener = null
+  else location.href = url
+}
+
 type LoginError = 'token_invalid' | 'token_revoked' | 'rate_limited' | 'activation_closed' | 'activation_expired' | 'network'
 
 export function AuthPage() {
@@ -119,6 +138,7 @@ export function AuthPage() {
               {error === 'activation_expired' && <Msg tone="warn">激活超过 30 分钟没有完成，请重新输入 token。</Msg>}
               {error === 'network' && <Msg tone="bad">网络好像断了，检查一下再试。</Msg>}
               <div className="actions">
+                {meta?.buyUrl ? <button type="button" className="btn buy" onClick={() => openBuy(meta.buyUrl)}>购买</button> : null}
                 <button className="btn primary" disabled={token.length !== 24 || busy}>
                   {busy ? <LoaderCircle className="ico s spin" aria-hidden /> : null}进入控制台<ArrowRight className="ico s" aria-hidden />
                 </button>
@@ -126,7 +146,6 @@ export function AuthPage() {
             </div>
             <div className="foot">
               <span>登录后 30 天内不用再输入。在别人的设备上用完，记得到「站点」里退出。</span>
-              <span>还没有 token？<a href={`//${domain}${location.port ? ':' + location.port : ''}/`}>先看看能做出什么样的树</a></span>
             </div>
           </form>
         ) : (

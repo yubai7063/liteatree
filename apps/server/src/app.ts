@@ -51,6 +51,7 @@ function adminApp(deps: Deps) {
       activationOpen: activationOpen(settings, deps.now()),
       shutdownAt: settings.shutdownAt,
       noticeFrom: settings.noticeFrom,
+      buyUrl: deps.env.buyUrl,
     })
   })
   app.route('/', authRoutes(deps))

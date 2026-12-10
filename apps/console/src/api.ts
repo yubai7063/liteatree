@@ -54,6 +54,8 @@ export interface Meta {
   activationOpen: boolean
   shutdownAt: string | null
   noticeFrom: string | null
+  /** BUY_URL, the same shop link as the landing page's 「去购买」. Empty hides 「购买」. */
+  buyUrl: string
 }
 
 let meta: Promise<Meta> | null = null
