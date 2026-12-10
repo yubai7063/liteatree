@@ -46,6 +46,23 @@ describe('TreeConfig', () => {
     expect(safeResolveConfig({ weather: { snow: 3 } })).toEqual({ config: DEFAULT_CONFIG, ok: false })
   })
 
+  it('fills the accent and garland fields on data saved before they existed', () => {
+    const old = structuredClone(DEFAULT_CONFIG) as any
+    delete old.tree.accentEnabled; delete old.tree.accentShare; delete old.tree.accentBrightness
+    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.audio.autoplay
+    const config = resolveConfig({ ...old, theme: 'twilight-town' })
+    expect(config.tree).toMatchObject({ accentEnabled: true, accentShare: 0.35, accentBrightness: 0.6 })
+    expect(config.decor.garlandAccent).toEqual({ enabled: false, share: 0.4 })
+    expect(config.tree.rotate).toEqual({ enabled: true, speed: 0.5 })
+    expect(config.audio.autoplay).toBe(true)
+  })
+
+  it('bounds the accent share', () => {
+    expect(resolveConfig({ tree: { accentShare: 0.6 } }).tree.accentShare).toBe(0.6)
+    expect(() => resolveConfig({ tree: { accentShare: 0.61 } })).toThrow()
+    expect(() => resolveConfig({ decor: { garlandAccent: { share: 1.2 } } })).toThrow()
+  })
+
   it('accepts an ISO countdown target', () => {
     const config = resolveConfig({ text: { countdown: { target: '2027-01-01T00:00:00+08:00' } } })
     expect(config.text.countdown.target).toBe('2027-01-01T00:00:00+08:00')

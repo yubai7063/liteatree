@@ -114,7 +114,7 @@ function App({ config }) {
   // The scene module loads asynchronously; a config that arrives meanwhile (preview postMessage) must not be lost.
   const latestConfig=useRef(config)
   latestConfig.current=config
-  const sound=useSound(level)
+  const sound=useSound(level,config.audio.autoplay)
   const track=tracks[trackIndex]
   const photos=config.gallery.photos
   // The renderer reports an assetId; the console preview never opens the full-screen view.

@@ -23,8 +23,11 @@ function treeSettings(config, lite) {
     boxes:lite?Math.round(decor.boxes*80/220):decor.boxes,
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
+    accentEnabled:tree.accentEnabled, accentShare:tree.accentShare, accentBrightness:tree.accentBrightness,
+    garlandAccent:decor.garlandAccent.enabled, garlandAccentShare:decor.garlandAccent.share,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
+    rotate:tree.rotate.enabled, rotateSpeed:tree.rotate.speed,
   }
 }
 // Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%

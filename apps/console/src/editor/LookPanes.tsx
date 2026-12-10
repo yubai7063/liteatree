@@ -181,10 +181,14 @@ export function TreePane({ config, edit }: PaneProps) {
     <p className="lede">改动会立刻出现在预览里。</p>
     <section className="grp">
       <h4>树</h4>
-      <div className="two">
-        <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
-        <Swatches label="点缀色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
-      </div>
+      <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
+      <Layer title="点缀色" hint="混在星尘里的第二种颜色" on={tree.accentEnabled} onToggle={accentEnabled => setTree({ accentEnabled })}>
+        <Swatches label="点缀颜色" list={accents(config)} value={tree.accent} onChange={accent => setTree({ accent })} />
+        <Range label="点缀占比" value={tree.accentShare} min={LIMITS.accentShare.min} max={LIMITS.accentShare.max} step={0.01}
+          display={`${Math.round(tree.accentShare * 100)}%`} onChange={accentShare => setTree({ accentShare })} />
+        <Range label="点缀亮度" value={tree.accentBrightness} min={0} max={1} step={0.01}
+          display={level(tree.accentBrightness, ['柔和', '明亮', '醒目', '耀眼'])} onChange={accentBrightness => setTree({ accentBrightness })} />
+      </Layer>
       <div className="field"><span className="label">针叶</span>
         <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
           options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }]} />
@@ -195,6 +199,12 @@ export function TreePane({ config, edit }: PaneProps) {
         <Seg label="树顶" value={tree.topper} onChange={topper => setTree({ topper })}
           options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }]} />
       </div>
+      <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
+        onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
+        <Range label="旋转速度" value={tree.rotate.speed} min={0} max={1} step={0.05}
+          display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
+          onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
+      </Layer>
     </section>
     <section className="grp">
       <h4>礼盒与彩球</h4>
@@ -208,6 +218,11 @@ export function TreePane({ config, edit }: PaneProps) {
       <h4>灯串</h4>
       <Seg label="灯串" value={decor.garland} onChange={garland => setDecor({ garland })}
         options={[{ value: 'warm', label: '暖光' }, { value: 'candy', label: '糖果' }, { value: 'ice', label: '冰蓝' }]} />
+      <Layer title="跟随点缀色" hint="比例低时先换彩色小灯，再往上换普通小灯" on={decor.garlandAccent.enabled}
+        onToggle={enabled => setDecor({ garlandAccent: { ...decor.garlandAccent, enabled } })}>
+        <Range label="跟随比例" value={decor.garlandAccent.share} min={0} max={1} step={0.05}
+          display={`${Math.round(decor.garlandAccent.share * 100)}%`} onChange={share => setDecor({ garlandAccent: { ...decor.garlandAccent, share } })} />
+      </Layer>
     </section>
   </>
 }

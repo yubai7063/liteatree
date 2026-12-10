@@ -169,19 +169,24 @@ TreeConfig {
              glow:     { enabled, intensity, height, colors: [天边, 光带, 上方] },
              moon:     { enabled } }                               // 滑块都是 0..1
   terrain: { type: 'mountains' | 'forest' | 'town' | 'none', palette: string[], fog: { color, near, far } }
-  tree:    { primary, accent, needles: 'spruce' | 'frost' | 'emerald', particles: number,
-             topper: 'star' | 'snowflake' | 'heart' }
-  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice' }
+  tree:    { primary, accent, accentEnabled, accentShare: 0..0.6, accentBrightness: 0..1,
+             needles: 'spruce' | 'frost' | 'emerald', particles: number,
+             topper: 'star' | 'snowflake' | 'heart',
+             rotate: { enabled, speed: 0..1 } }                  // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
+  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
+             garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
   effects: { bloom: 0..1 }
   text:    { pageTitle, name, message, introText,
              countdown: { enabled, target: 'christmas' | ISODate, label } }
   gallery: { photos: [{ assetId, caption }] }          // 顺序即展示顺序
-  audio:   { tracks: [{ assetId | 'default', title }] }
+  audio:   { autoplay, tracks: [{ assetId | 'default', title }] }   // autoplay 被浏览器拦截时，访客第一次点击或触摸页面时开始播放
 }
 ```
 
 **天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
+
+**点缀色**（2026-12-10）：星尘由主色、点缀色、暖白和淡蓝组成。`accentShare` 是点缀色的占比（关掉 `accentEnabled` 时为 0），其余部分按原版 62:12:8 分给主色、暖白和淡蓝；`accentBrightness` 为 0 时点缀粒子与原版同亮同大，往上同时提高亮度下限、上限和粒子大小。`decor.garlandAccent` 打开后，灯串小灯按 `share` 的比例换成点缀色：先换原本的彩色小灯（`tintOf` 的 accent 位置，约 18%），再换普通小灯，白色闪光灯不变。旧数据缺这些字段时由 `resolveConfig` 补默认值（`GET /api/site` 返回的草稿和发布版本也经过它）。
 
 **版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6；雪量减半（新刻度上限是原来的 5 倍）。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
 

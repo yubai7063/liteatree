@@ -21,6 +21,8 @@ export const LIMITS = {
   tracks: 5,
   particles: { min: 1000, max: 10000 },
   ornaments: { min: 0, max: 600 },
+  /** Share of the tree's stardust that takes the accent colour. */
+  accentShare: { min: 0, max: 0.6 },
 } as const
 
 export const TreeConfigSchema = z.object({
@@ -52,9 +54,15 @@ export const TreeConfigSchema = z.object({
   tree: z.object({
     primary: hex,
     accent: hex,
+    // Accent stardust: a switch, its share of the particles and its brightness (0 = the upstream look).
+    accentEnabled: z.boolean(),
+    accentShare: z.number().min(LIMITS.accentShare.min).max(LIMITS.accentShare.max),
+    accentBrightness: unit,
     needles: z.enum(NEEDLES),
     particles: z.number().int().min(LIMITS.particles.min).max(LIMITS.particles.max),
     topper: z.enum(TOPPERS),
+    // Auto-rotation; speed 0..1 maps to 0.03..0.48 rad/s, 0.5 being the upstream 0.12 (renderer tree.js).
+    rotate: z.object({ enabled: z.boolean(), speed: unit }),
   }),
   decor: z.object({
     boxes: z.number().int().min(LIMITS.ornaments.min).max(LIMITS.ornaments.max),
@@ -62,6 +70,8 @@ export const TreeConfigSchema = z.object({
     boxColors: z.tuple([hex, hex]),
     bellColor: hex,
     garland: z.enum(GARLANDS),
+    // This share of the garland's bulbs takes tree.accent, coloured bulbs first (renderer tree.js).
+    garlandAccent: z.object({ enabled: z.boolean(), share: unit }),
   }),
   weather: z.object({ snow: unit }),
   effects: z.object({ bloom: unit }),
@@ -80,6 +90,8 @@ export const TreeConfigSchema = z.object({
     photos: z.array(z.object({ assetId: z.string().min(1).max(64), caption: text(60) })).max(LIMITS.photos),
   }),
   audio: z.object({
+    // Try to play on arrival; a blocked attempt starts on the visitor's first tap instead.
+    autoplay: z.boolean(),
     tracks: z.array(z.object({ assetId: z.string().min(1).max(64), title: text(60) })).max(LIMITS.tracks),
   }),
 })

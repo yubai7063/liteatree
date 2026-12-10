@@ -198,21 +198,31 @@ export function makePoints(rows, garland=false) {
   return points
 }
 
+// Stardust mix. Upstream: primary 62%, accent 18%, warm white 12%, pale blue 8%. The accent takes
+// config.accentShare (0 when switched off) and the rest keeps the upstream 62:12:8 ratio among themselves.
+// accentBrightness 0 is the upstream accent; higher lifts the dim end, the bright end and the size.
 function particleRows(count, config) {
   const rng=random(4618)
   const burstRng=random(28749)
   const tints=[config.primary,config.accent,'#fff2d5','#a6defb'].map(color)
+  const share=config.accentEnabled?config.accentShare:0, rest=(1-share)/.82
+  const cuts=[.62*rest, .62*rest+share, .74*rest+share]
+  const glow=config.accentBrightness
   return Array.from({length:count},()=>{
     const t=Math.pow(rng(),1.36)*.99
     const angle=rng()*TAU, r=widthAt(t)*(.55+rng()*.49)
     const y=startY+height*t+(rng()-.5)*.43
     const x=Math.cos(angle)*r,z=Math.sin(angle)*r
     const p=rng(), bright=rng()
-    const tint=tints[p<.62?0:p<.80?1:p<.92?2:3].clone().multiplyScalar(.14+bright*.58)
+    const index=p<cuts[0]?0:p<cuts[1]?1:p<cuts[2]?2:3
+    const accent=index===1
+    const level=accent?.14+glow*.36+bright*(.58+glow*.32):.14+bright*.58
+    const tint=tints[index].clone().multiplyScalar(level)
     const target=burstTarget(burstRng)
+    const size=.72+bright*bright*(bright>.978?11.4:4.5)
     return {
       position:[x,y,z],drift:[target.x-x,target.y-y,target.z-z],
-      color:tint.toArray(), seed:rng(), size:.72+bright*bright*(bright>.978?11.4:4.5),kind:bright>.989?.62:0,
+      color:tint.toArray(), seed:rng(), size:accent?size*(1+glow*1.1):size,kind:bright>.989?.62:0,
     }
   })
 }
@@ -227,7 +237,7 @@ const GARLANDS={
   candy:{ tube:['#e8473f','#ff3b3b'], trim:['#f4ece4','#fff2ea'], bulbs:['#ff6a63','#fff1e6','#ffffff','#ff9aa0','#8ff0cf'] },
   ice:{ tube:['#c8d8e6','#9fd0ff'], trim:['#9fb7cc','#d8ecff'], bulbs:['#bfe3ff','#e6f4ff','#ffffff','#9ad0ff','#d6c8ff'] },
 }
-function garland(lite, style, introDissolve) {
+function garland(lite, settings, introDissolve) {
   const group=new T.Group()
   const rng=random(36093)
   function location(t, braid=0) {
@@ -262,19 +272,27 @@ function garland(lite, style, introDissolve) {
   }
   const points=makePoints(bulbs,true)
   group.add(points)
-  function update(name) {
+  // garlandAccent: this share of the bulbs (glints excepted) takes tree.accent. The coloured bulbs (the accent
+  // positions in tintOf, about 18%) go first, then the plain ones. Ranks are fixed, so raising the share only adds bulbs.
+  const follow=Array.from({length:count},(_,i)=>{
+    const {index}=tintOf(i), r=rng()
+    return index===2?2:index>=3?r*.18:.18+r*.82
+  })
+  function update({garland:name, accent, garlandAccent, garlandAccentShare}) {
     const look=GARLANDS[name]??GARLANDS.warm
+    const own=color(accent)
     gold.color.set(look.tube[0]); gold.emissive.set(look.tube[1])
     champagne.color.set(look.trim[0]); champagne.emissive.set(look.trim[1])
     const colors=look.bulbs.map(color), attribute=points.geometry.getAttribute('color')
     for(let i=0;i<count;i++) {
       const {index,gain}=tintOf(i)
-      const c=colors[index].clone().multiplyScalar(gain)
+      const follows=garlandAccent && follow[i]<garlandAccentShare
+      const c=(follows?own:colors[index]).clone().multiplyScalar(gain)
       attribute.setXYZ(i,c.r,c.g,c.b)
     }
     attribute.needsUpdate=true
   }
-  update(style)
+  update(settings)
   return { group, points, update }
 }
 
@@ -480,6 +498,9 @@ function decorations(lite) {
   } }
 }
 
+// TreeConfig.tree.rotate.speed 0..1 → rad/s, 0.03 (about 3.5 min a turn) to 0.48 (13 s); 0.5 is upstream's 0.12.
+const spinRate=speed=>.03*Math.pow(2,speed*4)
+
 export function makeTree(lite, config) {
   const tree=new T.Group(), body=new T.Group()
   let branch=needleGeometry(lite,config.needles)
@@ -496,13 +517,13 @@ export function makeTree(lite, config) {
   const trunk=new T.Mesh(new T.CylinderGeometry(.13,.28,2.55,9),wood)
   trunk.position.y=startY+.68
   body.add(trunk,foliage)
-  const bulbs=garland(lite,config.garland,introDissolve), jewelry=decorations(lite)
+  const bulbs=garland(lite,config,introDissolve), jewelry=decorations(lite)
   let topper=star(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
   let particles, previous
   function update(settings) {
-    if(!previous || ['particles','primary','accent'].some(key=>previous[key]!==settings[key])) {
+    if(!previous || ['particles','primary','accent','accentEnabled','accentShare','accentBrightness'].some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
       tree.add(particles)
@@ -515,7 +536,7 @@ export function makeTree(lite, config) {
       needleMesh.geometry=branch.needles
       old.branches.dispose(); old.needles.dispose()
     }
-    if(previous && previous.garland!==settings.garland) bulbs.update(settings.garland)
+    if(previous && ['garland','accent','garlandAccent','garlandAccentShare'].some(key=>previous[key]!==settings[key])) bulbs.update(settings)
     if(previous && previous.topper!==settings.topper) {
       body.remove(topper.group)
       topper.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
@@ -528,7 +549,8 @@ export function makeTree(lite, config) {
   return {
     root:tree, update,
     frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
-      if(!reduce && floating<.05) tree.rotation.y+=dt*.12
+      // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
+      if(!reduce && floating<.05 && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)

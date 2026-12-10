@@ -3,7 +3,7 @@ import { GripVertical, Music, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucid
 import { LIMITS, type TreeConfig } from '@tree/config'
 import { ApiError, upload } from '../api'
 import { bytes, duration } from '../format'
-import { Msg } from '../ui/kit'
+import { Msg, Switch } from '../ui/kit'
 import { SortableList, useSortableItem } from './Sortable'
 
 type Track = TreeConfig['audio']['tracks'][number]
@@ -25,7 +25,7 @@ export function MusicPane({ config, edit, flagged, onUploaded, onRemoved }: {
   const [playing, setPlaying] = useState<string | null>(null)
   const [job, setJob] = useState<{ name: string; progress: number } | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const setTracks = (update: (list: Track[]) => Track[]) => edit(c => ({ ...c, audio: { tracks: update(c.audio.tracks) } }))
+  const setTracks = (update: (list: Track[]) => Track[]) => edit(c => ({ ...c, audio: { ...c.audio, tracks: update(c.audio.tracks) } }))
 
   async function add(file: File) {
     setProblem(null)
@@ -66,6 +66,18 @@ export function MusicPane({ config, edit, flagged, onUploaded, onRemoved }: {
     <p className="lede num">最多 {LIMITS.tracks} 首，按顺序循环播放 · 单首不超过 20MB</p>
     <audio ref={player} onEnded={() => setPlaying(null)} preload="none" />
     <section className="grp">
+      <div className="layer">
+        <div className="row">
+          <div className="t"><span>默认播放</span>
+            <span className="hint">{config.audio.autoplay
+              ? '访客打开页面就开始播放。手机和微信里会被拦下，访客第一次轻点页面时再响起。'
+              : '进入页面时不播放，访客自己点音乐按钮。'}</span></div>
+          <Switch label="默认播放" checked={config.audio.autoplay}
+            onChange={autoplay => edit(c => ({ ...c, audio: { ...c.audio, autoplay } }))} />
+        </div>
+      </div>
+    </section>
+    <section className="grp">
       <SortableList items={tracks} idOf={t => t.assetId} layout="list" onReorder={next => setTracks(() => next)}>
         <div className="tracks">
           {tracks.map((t, i) => (
@@ -100,7 +112,6 @@ export function MusicPane({ config, edit, flagged, onUploaded, onRemoved }: {
       </div>
       <input ref={input} type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) add(f) }} />
-      <p className="hint">访客要先轻点开场页，音乐才能播放（微信等浏览器的限制）。</p>
     </section>
   </>
 }

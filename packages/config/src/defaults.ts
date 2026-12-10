@@ -29,9 +29,14 @@ export const DEFAULT_CONFIG: TreeConfig = {
   tree: {
     primary: '#ffd98a',
     accent: '#ff5964',
+    // Upstream gave the accent 18% of the stardust at the primary's brightness (accentBrightness 0).
+    accentEnabled: true,
+    accentShare: 0.35,
+    accentBrightness: 0.6,
     needles: 'spruce',
     particles: 6000,
     topper: 'star',
+    rotate: { enabled: true, speed: 0.5 },
   },
   decor: {
     boxes: 220,
@@ -39,6 +44,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     boxColors: ['#a02a41', '#2d7561'],
     bellColor: '#f2c14e',
     garland: 'warm',
+    garlandAccent: { enabled: false, share: 0.4 },
   },
   // Snow 0.5 is the version 1 maximum (2000 flakes); above it the count climbs to 5× that (renderer scene.js).
   weather: { snow: 0.35 },
@@ -51,5 +57,5 @@ export const DEFAULT_CONFIG: TreeConfig = {
     countdown: { enabled: true, target: 'christmas', label: '距离圣诞节' },
   },
   gallery: { photos: [] },
-  audio: { tracks: [{ assetId: 'default', title: 'Silent Night · Music Box' }] },
+  audio: { autoplay: true, tracks: [{ assetId: 'default', title: 'Silent Night · Music Box' }] },
 }
