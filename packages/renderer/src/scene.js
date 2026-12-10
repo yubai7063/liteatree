@@ -139,10 +139,12 @@ function snowfall(count,scale=1) {
 
 /**
  * Render a tree from a resolved TreeConfig (see @tree/config).
- * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId) }
+ * options: { mode: 'view'|'preview', lite, resolveAsset(assetId,'thumb'|'large'), hand, audio, onStatus, onOpenPhoto(assetId), layout }
+ * layout(): { top, bottom, elements } | null, the free band (canvas pixels) between the page's
+ * heading text and its bottom buttons; portrait phones centre the enlarged photo in it.
  */
 export function createWorld(element, initialConfig, options={}) {
-  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb' }=options
+  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -156,6 +158,7 @@ export function createWorld(element, initialConfig, options={}) {
   scene.fog=new T.Fog(config.terrain.fog.color,config.terrain.fog.near,config.terrain.fog.far)
   const camera=new T.PerspectiveCamera(40,1,.3,150)
   let initialPosition=false
+  let galleryView=null
   const controls=new OrbitControls(camera,renderer.domElement)
   controls.enablePan=false
   controls.enableDamping=!reduce
@@ -279,9 +282,15 @@ export function createWorld(element, initialConfig, options={}) {
     camera.setViewOffset(w,h,mobile?0:-w*.083,mobile?h*.095:-h*.005,w,h)
     camera.updateProjectionMatrix()
     controls.update()
+    // Portrait phones: the enlarged photo goes in the free band, when there is a usable one.
+    const band=mobile && ratio<.9?layout():null
+    galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
   }
   const observer=new ResizeObserver(resize)
   observer.observe(element)
+  for(const node of layout()?.elements??[])observer.observe(node)
+  // Mobile browser toolbars change the visible height without resizing any element.
+  window.visualViewport?.addEventListener('resize',resize)
   resize()
 
   function tick(now) {
@@ -324,7 +333,7 @@ export function createWorld(element, initialConfig, options={}) {
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
-    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y)
+    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
     const next=burst?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
@@ -377,6 +386,7 @@ export function createWorld(element, initialConfig, options={}) {
       disposed=true
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      window.visualViewport?.removeEventListener('resize',resize)
       controls.dispose()
       surface.removeEventListener('pointermove',coordinates)
       surface.removeEventListener('pointerleave',leave)

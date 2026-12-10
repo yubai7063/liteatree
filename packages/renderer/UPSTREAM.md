@@ -41,3 +41,10 @@ Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours
 ## Fonts
 
 Upstream named DM Sans first in the viewer's font stack but never shipped it, so browsers fell back to system fonts. `apps/viewer/public/fonts/dm-sans.woff2` is now bundled (Latin subset, variable weight, from `@fontsource-variable/dm-sans` 5.3.1, OFL; licence in `OFL-DM-Sans.txt`) and is the viewer's default face. CJK text still uses the system fonts. `noto-serif-headline.woff2` came from upstream and is not referenced.
+
+## Gallery photo fixes (2026-12-10)
+
+Ported from the aurora-noel fork's fixes (1da31ff, 8892df4, cdbe55c):
+
+- `gallery.js` hover: hits land on an invisible plane on each card's group (not the thin frame box on the flipping pivot), and the mouse keeps its hover while the pointer stays within the card's original on-screen footprint (×1.1) or on the enlarged card, with a 0.15 s grace after leaving. The hovered card used to fly and flip out from under the pointer, drop the hover after 0.18 s, fly back and get hit again, so it flickered. Hand and touch paths are unchanged.
+- `gallery.js` preview: `previewSpot()` places the enlarged card from the real frustum and canvas size with a 7% margin; desktop keeps the upstream spot and size unless it does not fit. Portrait phones (`<760px`, aspect `<0.9`) centre it in the band between the heading copy and the dock, at most 70% of the screen width. The spot is recomputed every frame and each card blends to it by a `focus` value, so it no longer trails the turning tree. The band comes from the viewer through `createWorld`'s `layout` option; the fork's portrait camera fit (ec2b5fa) was not ported.
