@@ -107,7 +107,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .sub{margin-top:14px;font-size:15px;line-height:1.7}
   .acts{margin-top:22px}
   .cta{height:52px;padding:0 24px;font-size:16px}
-  .copy .acts .link{display:none}
+  .copy .acts{flex-direction:column;align-items:flex-start;gap:16px}
+  .copy .acts .link{font-size:14px;text-shadow:0 1px 10px #040d17}
   .close .acts{flex-direction:column;align-items:center;gap:18px}
   .dock{position:relative;left:auto;right:auto;bottom:auto;margin-top:auto;padding:0 16px;flex-direction:column;align-items:stretch;gap:12px}
   .dock-label{writing-mode:horizontal-tb;height:auto;text-align:left;letter-spacing:.2em}
