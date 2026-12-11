@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Aperture, CircleHelp, Hand, Images, Mouse, Music2, Pause, SlidersHorizontal, Sparkles, TreePine, X } from 'lucide-react'
+import { Aperture, CircleHelp, Hand, Images, Mouse, Music2, Pause, SlidersHorizontal, Sparkles, TreePine, Upload, X } from 'lucide-react'
 import { safeResolveConfig } from '@tree/config'
 import '@tree/ui/tokens.css'
 import './styles.css'
-import { api, ApiError } from './api'
+import { api, ApiError, upload } from './api'
 import { useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
@@ -12,6 +12,7 @@ import { Title } from './title'
 import { countdown, elapsed } from './countdown'
 import { PhotoViewer } from './photo-viewer'
 import { SettingsDrawer } from './editor/SettingsDrawer'
+import { ImageError, processPhoto } from './editor/image'
 
 const params = new URLSearchParams(location.search)
 const emptyHand = { x: 0.5, y: 0.5, present: false, gesture: 'idle' }
@@ -28,11 +29,12 @@ async function loadBoot() {
   // Dev mode: try local server first, fall back to fixture when running viewer standalone.
   try {
     const res = await api('/api/config')
-    return { locked: false, config: res.config }
+    return { locked: false, canEdit: res.canEdit !== false, config: res.config }
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {
       return {
         locked: true,
+        canEdit: false,
         intro: {
           pageTitle: 'Merry Christmas',
           name: '',
@@ -45,9 +47,9 @@ async function loadBoot() {
   if (import.meta.env.DEV) {
     const name = params.get('fixture') || 'default'
     const response = await fetch('/fixtures/' + encodeURIComponent(name) + '.json')
-    if (response.ok) return { locked: false, config: await response.json() }
+    if (response.ok) return { locked: false, canEdit: true, config: await response.json() }
   }
-  return { locked: false, config: {} }
+  return { locked: false, canEdit: true, config: {} }
 }
 
 const pad = value => String(value).padStart(2, '0')
@@ -127,28 +129,98 @@ function Panel({ kind, close, children }) {
   )
 }
 
-function Gallery({ photos, open }) {
-  if (!photos.length) return <p className="gallery-empty">相册里还没有照片。</p>
+const MAX_PHOTOS = 50
+
+function Gallery({ photos, open, onConfigUpdate }) {
+  const inputRef = useRef(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const queue = useRef(Promise.resolve())
+  const count = useRef(photos.length)
+  count.current = photos.length
+
+  function addFiles(files) {
+    setError('')
+    const room = MAX_PHOTOS - count.current
+    const picked = files.filter(f => f.type.startsWith('image/') || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(f.name))
+    const accepted = picked.slice(0, Math.max(0, room))
+    if (picked.length < files.length) setError('部分非图片文件已跳过。')
+    else if (accepted.length < picked.length) setError(`相册最多 ${MAX_PHOTOS} 张，超出部分未上传。`)
+    accepted.forEach((file, idx) => {
+      queue.current = queue.current.then(async () => {
+        setBusy(`正在处理第 ${idx + 1}/${accepted.length} 张…`)
+        try {
+          const { thumb, large, ext } = await processPhoto(file)
+          const form = new FormData()
+          form.set('thumb', thumb, `thumb.${ext}`)
+          form.set('large', large, `large.${ext}`)
+          const uploaded = await upload('/api/media/photo', form, p => {
+            setBusy(`正在上传第 ${idx + 1}/${accepted.length} 张（${Math.round(p * 100)}%）`)
+          })
+          const saved = await api('/api/photos', { method: 'POST', json: { assetId: uploaded.assetId, caption: '' } })
+          onConfigUpdate(safeResolveConfig(saved.config).config)
+        } catch (err) {
+          const why = err instanceof ImageError
+            ? '浏览器无法读取该图片，请换一张再试'
+            : err instanceof ApiError && err.code === 'photo_limit_exceeded'
+              ? `相册已达 ${MAX_PHOTOS} 张上限`
+              : err instanceof ApiError && err.code === 'file_too_large'
+                ? '照片超过 20MB 上限'
+                : '上传失败，请检查网络后再试'
+          setError(`「${file.name}」${why}。`)
+        } finally {
+          if (idx === accepted.length - 1) setBusy('')
+        }
+      })
+    })
+  }
+
+  const full = photos.length >= MAX_PHOTOS
   return (
     <div className="gallery-panel">
-      <div className="gallery-grid">
-        {photos.map((photo, index) => (
-          <figure className="gallery-item" key={photo.assetId} onClick={() => open(index)}>
-            <img src={mediaUrl(photo.assetId, 'thumb')} alt={photo.caption || `照片 ${index + 1}`} loading="lazy" />
-            {photo.caption && <figcaption>{photo.caption}</figcaption>}
-          </figure>
-        ))}
+      <div className="gallery-toolbar">
+        <span className="gallery-count">共 {photos.length} / {MAX_PHOTOS} 张</span>
+        <button
+          type="button"
+          className="gallery-upload-btn"
+          disabled={full || Boolean(busy)}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Upload size={15} />
+          <span>{busy || (full ? '相册已满' : '上传照片')}</span>
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={e => { addFiles([...(e.target.files ?? [])]); e.target.value = '' }}
+        />
       </div>
+      {error && <p className="gallery-upload-error" role="alert">{error}</p>}
+      {!photos.length
+        ? <p className="gallery-empty">相册里还没有照片，点右上角即可上传。</p>
+        : (
+          <div className="gallery-grid">
+            {photos.map((photo, index) => (
+              <figure className="gallery-item" key={photo.assetId} onClick={() => open(index)}>
+                <img src={mediaUrl(photo.assetId, 'thumb')} alt={photo.caption || `照片 ${index + 1}`} loading="lazy" />
+                {photo.caption && <figcaption>{photo.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        )}
     </div>
   )
 }
 
-function Help() {
+function Help({ canEdit }) {
   return (
     <div className="help-list">
       <p><Mouse size={19} /><span><strong>鼠标与触控</strong>拖动屏幕可环绕欣赏圣诞树，滚轮或双指缩放视野，长按画面可让光粒子绽放。</span></p>
-      <p><Images size={19} /><span><strong>照片卡片</strong>点击树上的任意照片或「回忆相册」按钮可放大查看。</span></p>
-      <p><SlidersHorizontal size={19} /><span><strong>实时装扮</strong>点击底部「装扮」按钮可随时调整主题、天空、星尘、文字、照片与背景音乐，改动会实时生效并自动保存。</span></p>
+      <p><Images size={19} /><span><strong>回忆相册</strong>点击树上的任意照片可放大查看，在「回忆相册」中可以直接上传新照片挂到树上。</span></p>
+      {canEdit && <p><SlidersHorizontal size={19} /><span><strong>实时装扮</strong>点击底部「装扮」按钮可随时调整主题、天空、星尘、文字、照片与背景音乐，改动会实时生效并自动保存。</span></p>}
       <p><Hand size={19} /><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光，张开手掌左右移动可旋转光粒子。</span></p>
     </div>
   )
@@ -163,6 +235,7 @@ function sceneLayout() {
 
 function App({ initialBoot }) {
   const [locked, setLocked] = useState(Boolean(initialBoot.locked))
+  const [canEdit, setCanEdit] = useState(initialBoot.canEdit !== false && !initialBoot.locked)
   const [config, setConfig] = useState(() => safeResolveConfig(initialBoot.config ?? {}).config)
   const [introMeta, setIntroMeta] = useState(() => initialBoot.intro ?? config.text)
   const [intro, setIntro] = useState(true)
@@ -279,6 +352,7 @@ function App({ initialBoot }) {
       const resolved = safeResolveConfig(res.config ?? {}).config
       setConfig(resolved)
       setIntroMeta(resolved.text)
+      setCanEdit(Boolean(res.canEdit))
       setLocked(false)
     } catch (err) {
       if (err instanceof ApiError && err.code === 'too_many_attempts') {
@@ -351,9 +425,11 @@ function App({ initialBoot }) {
             <button onClick={toggleHand} aria-pressed={tracking} data-camera={cameraStatus}>
               <Hand size={20} /><span>手势控制</span>
             </button>
-            <button onClick={() => setDrawerOpen(open => !open)} aria-pressed={drawerOpen}>
-              <SlidersHorizontal size={20} /><span>装扮</span>
-            </button>
+            {canEdit && (
+              <button onClick={() => setDrawerOpen(open => !open)} aria-pressed={drawerOpen}>
+                <SlidersHorizontal size={20} /><span>装扮</span>
+              </button>
+            )}
           </nav>
           <footer className="footer">
             <div className="quick-hints">
@@ -380,11 +456,11 @@ function App({ initialBoot }) {
           )}
           {panel && (
             <Panel key={panel} kind={panel} close={() => setPanel(null)}>
-              {panel === 'gallery' && <Gallery photos={photos} open={setPhotoIndex} />}
-              {panel === 'help' && <Help />}
+              {panel === 'gallery' && <Gallery photos={photos} open={setPhotoIndex} onConfigUpdate={setConfig} />}
+              {panel === 'help' && <Help canEdit={canEdit} />}
             </Panel>
           )}
-          {drawerOpen && (
+          {canEdit && drawerOpen && (
             <SettingsDrawer
               config={config}
               edit={edit}

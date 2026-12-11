@@ -12,19 +12,21 @@ import { audioType, formFiles, imageType, MEDIA_LIMITS } from './media'
 import { createLimiters, type Limiters } from './ratelimit'
 import { contentSecurityPolicy, isHttps, scriptHash, securityHeaders } from './security'
 import { serveDistFile } from './static'
-import { LocalStore, MAX_PHOTOS, type MediaSize, type SiteAccess } from './store'
+import { LocalStore, MAX_PHOTOS, UUID_RE, type AccessRole, type MediaSize, type SiteAccess } from './store'
 
 const UNLOCK_COOKIE = 'tree_unlock'
 const UNLOCK_DAYS = 30
 const MB = 1024 ** 2
 
 interface UnlockClaim {
+  r: AccessRole
   v: string
   exp: number
 }
 
 export interface BootPayload {
   locked: boolean
+  canEdit: boolean
   intro: {
     pageTitle: string
     name: string
@@ -86,16 +88,23 @@ export function createApp(options: AppOptions) {
     return c.json({ error: 'internal_error' }, 500)
   })
 
-  function isUnlocked(c: Context, access: SiteAccess): boolean {
-    if (!access.password) return true
+  function resolveRole(c: Context, access: SiteAccess): AccessRole | null {
+    if (!access.locked) return 'admin'
     const claim = verify<UnlockClaim>(secret, getCookie(c, UNLOCK_COOKIE))
-    return !!claim && claim.v === access.version && claim.exp > now().getTime()
+    if (!claim || claim.v !== access.version || claim.exp <= now().getTime()) return null
+    return claim.r === 'admin' || claim.r === 'guest' ? claim.r : null
   }
 
-  async function requireUnlocked(c: Context): Promise<SiteAccess> {
+  async function requireUnlocked(c: Context): Promise<AccessRole> {
     const access = await store.readAccess()
-    if (!isUnlocked(c, access)) fail(401, 'locked')
-    return access
+    const role = resolveRole(c, access)
+    if (!role) return fail(401, 'locked')
+    return role
+  }
+
+  async function requireAdmin(c: Context): Promise<void> {
+    const role = await requireUnlocked(c)
+    if (role !== 'admin') return fail(403, 'forbidden')
   }
 
   app.get('/health', c => c.json({ ok: true }))
@@ -113,27 +122,16 @@ export function createApp(options: AppOptions) {
       return c.text('前端尚未构建，请先运行 pnpm build。', 503, { 'cache-control': 'no-store' })
     }
     const [access, config] = await Promise.all([store.readAccess(), store.readConfig()])
-    const unlocked = isUnlocked(c, access)
-    const payload: BootPayload = unlocked
-      ? {
-          locked: false,
-          intro: {
-            pageTitle: config.text.pageTitle,
-            name: config.text.name,
-            message: config.text.message,
-            introText: config.text.introText,
-          },
-          config,
-        }
-      : {
-          locked: true,
-          intro: {
-            pageTitle: config.text.pageTitle,
-            name: config.text.name,
-            message: config.text.message,
-            introText: config.text.introText,
-          },
-        }
+    const role = resolveRole(c, access)
+    const intro = {
+      pageTitle: config.text.pageTitle,
+      name: config.text.name,
+      message: config.text.message,
+      introText: config.text.introText,
+    }
+    const payload: BootPayload = role
+      ? { locked: false, canEdit: role === 'admin', intro, config }
+      : { locked: true, canEdit: false, intro }
     const script = bootScript(payload)
     return c.html(injectBoot(html, payload, script), 200, {
       'cache-control': 'no-store',
@@ -144,19 +142,25 @@ export function createApp(options: AppOptions) {
   // Unlock via password on the intro screen.
   app.post('/api/unlock', async c => {
     const access = await store.readAccess()
-    if (!access.password) {
+    if (!access.locked) {
       const config = await store.readConfig()
-      return c.json({ ok: true, config })
+      return c.json({ ok: true, canEdit: true, config })
     }
     if (!limiters.unlock.hit(clientIp(c, env.trustProxy))) {
       return fail(429, 'too_many_attempts')
     }
     const body = await readJson(c)
     const password = typeof body.password === 'string' ? body.password : ''
-    if (!password || !safeEqual(password, access.password)) {
-      return fail(401, 'wrong_password')
+    let role: AccessRole | null = null
+    if (password && access.adminPassword && safeEqual(password, access.adminPassword)) {
+      role = 'admin'
+    } else if (password && access.guestPassword && safeEqual(password, access.guestPassword)) {
+      role = 'guest'
     }
+    if (!role) return fail(401, 'wrong_password')
+
     const claim: UnlockClaim = {
+      r: role,
       v: access.version,
       exp: now().getTime() + UNLOCK_DAYS * 86_400_000,
     }
@@ -168,25 +172,39 @@ export function createApp(options: AppOptions) {
       maxAge: UNLOCK_DAYS * 86_400,
     })
     const config = await store.readConfig()
-    return c.json({ ok: true, config })
+    return c.json({ ok: true, canEdit: role === 'admin', config })
   })
 
-  // Config read/write (protected when password is set).
+  // Config read (any unlocked role) and full write (admin only).
   app.get('/api/config', async c => {
-    await requireUnlocked(c)
-    return c.json({ config: await store.readConfig() })
+    const role = await requireUnlocked(c)
+    return c.json({ config: await store.readConfig(), canEdit: role === 'admin' })
   })
 
   app.put('/api/config', bodyLimit({ maxSize: 2 * MB, onError: () => fail(413, 'payload_too_large') }), async c => {
-    await requireUnlocked(c)
+    await requireAdmin(c)
     const body = await readJson(c)
     const next = await store.writeConfig(body.config ?? body)
     return c.json({ config: next })
   })
 
-  // Media upload/delete/serve (protected when password is set).
+  // Append an uploaded photo to the gallery (allowed for both admin and guest).
+  app.post('/api/photos', async c => {
+    await requireUnlocked(c)
+    const body = await readJson(c)
+    const assetId = typeof body.assetId === 'string' ? body.assetId : ''
+    const caption = typeof body.caption === 'string' ? body.caption : ''
+    if (!UUID_RE.test(assetId)) return fail(400, 'invalid_asset')
+    const found = await store.findMedia(assetId, 'thumb')
+    if (!found) return fail(404, 'not_found')
+    const config = await store.appendPhoto(assetId, caption)
+    return c.json({ config })
+  })
+
+  // Media upload/delete/serve.
   const tooLarge = { onError: () => fail(413, 'file_too_large') }
 
+  // Photo upload is allowed for both admin and guest.
   app.post('/api/media/photo', bodyLimit({ maxSize: MEDIA_LIMITS.thumb + MEDIA_LIMITS.large + MB, ...tooLarge }), async c => {
     await requireUnlocked(c)
     const current = await store.readConfig()
@@ -203,8 +221,9 @@ export function createApp(options: AppOptions) {
     return c.json(await store.savePhoto({ thumb: [thumbType, form.thumb], large: [largeType, form.large] }))
   })
 
+  // Audio upload and media deletion are admin-only.
   app.post('/api/media/audio', bodyLimit({ maxSize: MEDIA_LIMITS.audio + MB, ...tooLarge }), async c => {
-    await requireUnlocked(c)
+    await requireAdmin(c)
     const { file } = await formFiles(c, ['file'])
     const type = audioType(file)
     if (!type) return fail(415, 'unsupported_type')
@@ -213,7 +232,7 @@ export function createApp(options: AppOptions) {
   })
 
   app.delete('/api/media/:id', async c => {
-    await requireUnlocked(c)
+    await requireAdmin(c)
     await store.deleteMedia(c.req.param('id'))
     return c.json({ ok: true })
   })

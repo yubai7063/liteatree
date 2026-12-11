@@ -18,17 +18,20 @@ docker compose up -d --build
 
 ## 2. 设置或修改访问密码（热生效，无需重启）
 
-编辑 `deploy/data/site.json`：
+编辑 `deploy/data/site.json`，支持配置两套密码（也兼容旧的 `password` 字段）：
 
 ```json
 {
-  "password": "your-password-here"
+  "adminPassword": "admin-password-here",
+  "guestPassword": "guest-password-here"
 }
 ```
 
-- 设为非空字符串后，打开页面会停留在带密码输入框的引导页；未验证前，配置、照片和修改接口全部由服务端拦截。
-- 修改密码后立即生效，且之前所有已登录的浏览器 Cookie 会自动失效。
-- 将 `password` 设为空字符串 `""` 即可恢复免密访问。
+- **`adminPassword`（完整权限）**：解锁后可浏览圣诞树、打开底部「装扮」侧边面板调整全部配置、上传和删除照片与音乐。
+- **`guestPassword`（访客权限）**：解锁后可浏览圣诞树，底部**隐藏「装扮」面板**且服务端拦截配置修改与删除接口，但在「回忆相册」中可以直接上传照片挂到树上。
+- 任意一个密码非空时，打开页面会停留在带密码输入框的引导页；未验证前，配置、照片和修改接口全部由服务端拦截。
+- 修改任一密码后立即生效，且之前所有已登录的浏览器 Cookie 会自动失效。
+- 将两个密码都设为空字符串 `""` 即可恢复免密访问（默认拥有完整权限）。
 
 ## 3. 配置 Nginx Proxy Manager 反代
 

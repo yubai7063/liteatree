@@ -232,3 +232,53 @@
   color: #ffb8b8;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
 }
+
+/* Gallery upload toolbar (available to both admin and guest roles) */
+.gallery-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.gallery-count {
+  font-size: 13px;
+  color: var(--mist);
+  font-variant-numeric: tabular-nums;
+}
+
+.gallery-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(238, 201, 153, 0.45);
+  background: rgba(238, 201, 153, 0.14);
+  color: var(--gold-hi);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s;
+}
+
+.gallery-upload-btn:hover:not(:disabled) {
+  background: rgba(238, 201, 153, 0.24);
+  border-color: rgba(248, 219, 168, 0.75);
+}
+
+.gallery-upload-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gallery-upload-error {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--berry-dim);
+  color: #ffc2c2;
+  font-size: 13px;
+}

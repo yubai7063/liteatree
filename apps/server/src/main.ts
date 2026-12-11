@@ -10,7 +10,7 @@ const access = await store.readAccess()
 const app = createApp({ env, store, secret })
 
 const server = serve({ fetch: app.fetch, port: env.port, hostname: env.host }, info => {
-  console.log(`server listening on http://${info.address}:${info.port} (data: ${env.dataDir}, password: ${access.password ? 'enabled' : 'disabled'})`)
+  console.log(`server listening on http://${info.address}:${info.port} (data: ${env.dataDir}, password: ${access.locked ? 'enabled' : 'disabled'})`)
 })
 
 const stop = () => {

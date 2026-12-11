@@ -114,4 +114,80 @@ describe('single-tree local server', () => {
     await writeFile(store.sitePath, JSON.stringify({ password: 'new-pass' }), 'utf8')
     expect((await app.request('/api/config', { headers: { cookie: cookiePair } })).status).toBe(401)
   })
+
+  it('supports dual passwords: admin gets full edit access, guest can only view and upload photos', async () => {
+    await writeFile(
+      store.sitePath,
+      JSON.stringify({ adminPassword: 'admin-secret', guestPassword: 'guest-secret' }),
+      'utf8',
+    )
+
+    // Guest unlocks
+    const guestUnlock = await app.request('/api/unlock', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'guest-secret' }),
+    })
+    expect(guestUnlock.status).toBe(200)
+    const guestBody = (await guestUnlock.json()) as { ok: boolean; canEdit: boolean }
+    expect(guestBody.canEdit).toBe(false)
+    const guestCookie = (guestUnlock.headers.get('set-cookie') ?? '').split(';')[0]!
+
+    // Guest boot HTML marks canEdit: false
+    const guestHtml = await (await app.request('/', { headers: { cookie: guestCookie } })).text()
+    expect(guestHtml).toContain('"locked":false,"canEdit":false')
+
+    // Guest cannot edit config, upload audio, or delete media
+    expect(
+      (await app.request('/api/config', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', cookie: guestCookie },
+        body: JSON.stringify({ text: { pageTitle: 'Hacked' } }),
+      })).status,
+    ).toBe(403)
+
+    const audioForm = new FormData()
+    audioForm.append('file', new File([MP3], 'song.mp3', { type: 'audio/mpeg' }))
+    expect((await app.request('/api/media/audio', { method: 'POST', headers: { cookie: guestCookie }, body: audioForm })).status).toBe(403)
+
+    // Guest CAN upload a photo and append it to the gallery
+    const photoForm = new FormData()
+    photoForm.append('thumb', new File([WEBP], 'thumb.webp', { type: 'image/webp' }))
+    photoForm.append('large', new File([JPEG], 'large.jpg', { type: 'image/jpeg' }))
+    const photoRes = await app.request('/api/media/photo', { method: 'POST', headers: { cookie: guestCookie }, body: photoForm })
+    expect(photoRes.status).toBe(200)
+    const { assetId } = (await photoRes.json()) as { assetId: string }
+
+    const appendRes = await app.request('/api/photos', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: guestCookie },
+      body: JSON.stringify({ assetId, caption: 'Guest memory' }),
+    })
+    expect(appendRes.status).toBe(200)
+    const appended = (await appendRes.json()) as { config: any }
+    expect(appended.config.gallery.photos).toEqual([{ assetId, caption: 'Guest memory' }])
+
+    // Guest cannot delete that photo
+    expect((await app.request(`/api/media/${assetId}`, { method: 'DELETE', headers: { cookie: guestCookie } })).status).toBe(403)
+
+    // Admin unlocks and gets full access
+    const adminUnlock = await app.request('/api/unlock', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ password: 'admin-secret' }),
+    })
+    expect(adminUnlock.status).toBe(200)
+    const adminBody = (await adminUnlock.json()) as { ok: boolean; canEdit: boolean }
+    expect(adminBody.canEdit).toBe(true)
+    const adminCookie = (adminUnlock.headers.get('set-cookie') ?? '').split(';')[0]!
+
+    expect(
+      (await app.request('/api/config', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json', cookie: adminCookie },
+        body: JSON.stringify({ text: { pageTitle: 'Admin Tree' } }),
+      })).status,
+    ).toBe(200)
+    expect((await app.request(`/api/media/${assetId}`, { method: 'DELETE', headers: { cookie: adminCookie } })).status).toBe(200)
+  })
 })

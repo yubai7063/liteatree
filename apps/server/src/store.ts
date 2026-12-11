@@ -8,11 +8,16 @@ export const MAX_PHOTOS = 50
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type MediaSize = 'thumb' | 'large' | 'audio'
+export type AccessRole = 'admin' | 'guest'
 
 export interface SiteAccess {
-  /** Empty string means no password protection. */
-  password: string
-  /** Hash prefix of the password; changing site.json automatically invalidates old cookies. */
+  /** Full access: can view tree, open decoration drawer, edit config, and manage media. */
+  adminPassword: string
+  /** Guest access: can view tree and upload photos, cannot open decoration drawer or edit other settings. */
+  guestPassword: string
+  /** True when at least one password is configured. */
+  locked: boolean
+  /** Combined hash prefix; changing either password in site.json invalidates existing cookies. */
   version: string
 }
 
@@ -22,7 +27,7 @@ export class LocalStore {
   readonly sitePath: string
   readonly secretPath: string
   private writeQueue: Promise<unknown> = Promise.resolve()
-  private lastAccess: SiteAccess = { password: '', version: '' }
+  private lastAccess: SiteAccess = { adminPassword: '', guestPassword: '', locked: false, version: '' }
 
   constructor(readonly dataDir: string) {
     this.mediaDir = join(dataDir, 'media')
@@ -36,7 +41,11 @@ export class LocalStore {
     await mkdir(this.mediaDir, { recursive: true })
 
     if (!(await exists(this.sitePath))) {
-      await writeFile(this.sitePath, JSON.stringify({ password: '' }, null, 2) + '\n', 'utf8')
+      await writeFile(
+        this.sitePath,
+        JSON.stringify({ adminPassword: '', guestPassword: '' }, null, 2) + '\n',
+        'utf8',
+      )
     }
 
     if (!(await exists(this.configPath))) {
@@ -54,13 +63,20 @@ export class LocalStore {
     return generated
   }
 
-  /** Reads site.json on demand so editing the password file takes effect immediately without restart. */
+  /** Reads site.json on demand so editing passwords takes effect immediately without restart. */
   async readAccess(): Promise<SiteAccess> {
     try {
       const raw = await readFile(this.sitePath, 'utf8')
-      const parsed = JSON.parse(raw) as { password?: unknown }
-      const password = typeof parsed?.password === 'string' ? parsed.password.trim() : ''
-      this.lastAccess = { password, version: password ? sha256(password).slice(0, 16) : '' }
+      const parsed = JSON.parse(raw) as { adminPassword?: unknown; guestPassword?: unknown; password?: unknown }
+      const adminPassword = typeof parsed?.adminPassword === 'string'
+        ? parsed.adminPassword.trim()
+        : typeof parsed?.password === 'string'
+          ? parsed.password.trim()
+          : ''
+      const guestPassword = typeof parsed?.guestPassword === 'string' ? parsed.guestPassword.trim() : ''
+      const locked = Boolean(adminPassword || guestPassword)
+      const version = locked ? sha256(`${adminPassword}\0${guestPassword}`).slice(0, 16) : ''
+      this.lastAccess = { adminPassword, guestPassword, locked, version }
       return this.lastAccess
     } catch (error) {
       console.error('Failed to read site.json, keeping previous password state:', error)
@@ -85,6 +101,30 @@ export class LocalStore {
       throw new Error(`photo_limit_exceeded:${MAX_PHOTOS}`)
     }
     const task = this.writeQueue.then(async () => {
+      await atomicWrite(this.configPath, JSON.stringify(next, null, 2) + '\n')
+      return next
+    })
+    this.writeQueue = task.catch(() => {})
+    return task
+  }
+
+  /** Appends one uploaded photo to gallery.photos under the same write queue (used by guest photo uploads). */
+  appendPhoto(assetId: string, caption = ''): Promise<TreeConfig> {
+    const cleanCaption = caption.slice(0, 60)
+    const task = this.writeQueue.then(async () => {
+      const current = await this.readConfig()
+      if (current.gallery.photos.length >= MAX_PHOTOS) {
+        throw new Error(`photo_limit_exceeded:${MAX_PHOTOS}`)
+      }
+      if (current.gallery.photos.some(p => p.assetId === assetId)) {
+        return current
+      }
+      const next = TreeConfigSchema.parse({
+        ...current,
+        gallery: {
+          photos: [...current.gallery.photos, { assetId, caption: cleanCaption }],
+        },
+      })
       await atomicWrite(this.configPath, JSON.stringify(next, null, 2) + '\n')
       return next
     })
