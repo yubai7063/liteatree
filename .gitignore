@@ -7,3 +7,4 @@ dist/
 !.env.example
 apps/viewer/public/mediapipe/
 apps/server/.data/
+.alma-snapshots
