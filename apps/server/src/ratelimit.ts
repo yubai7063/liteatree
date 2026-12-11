@@ -1,4 +1,4 @@
-/** Fixed-window counters in memory. One server process (ARCHITECTURE §2), so no shared store. */
+/** Fixed-window counters in memory. One server process, so no shared store. */
 export class RateLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>()
 
@@ -28,13 +28,7 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
 export const createLimiters = (now?: () => number) => ({
-  /** §4.2: login per IP, 10/min and 50/hour. */
-  login: new RateLimiter([{ limit: 10, ms: MINUTE }, { limit: 50, ms: HOUR }], now),
-  /** §16.3: subdomain availability checks per IP. */
-  subdomain: new RateLimiter([{ limit: 60, ms: MINUTE }], now),
-  /** §16.2: access password per IP + subdomain. */
-  unlock: new RateLimiter([{ limit: 5, ms: MINUTE }, { limit: 30, ms: HOUR }], now),
-  /** Ops password and TOTP attempts per IP. */
-  ops: new RateLimiter([{ limit: 5, ms: MINUTE }, { limit: 30, ms: HOUR }], now),
+  /** Password unlock attempts per IP. */
+  unlock: new RateLimiter([{ limit: 10, ms: MINUTE }, { limit: 50, ms: HOUR }], now),
 })
 export type Limiters = ReturnType<typeof createLimiters>

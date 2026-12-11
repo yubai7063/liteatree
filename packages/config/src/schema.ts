@@ -84,7 +84,7 @@ export const TreeConfigSchema = z.object({
     garlandAccent: z.object({ enabled: z.boolean(), share: unit }),
   }),
   weather: z.object({ snow: unit }),
-  effects: z.object({ bloom: unit }),
+  effects: z.object({ bloom: unit, lite: z.boolean() }),
   text: z.object({
     pageTitle: text(40),
     name: text(24),

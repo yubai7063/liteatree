@@ -1,26 +1,13 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
-
-// ARCHITECTURE §4.1: XMAS-XXXX-XXXX-XXXX-XXXX from an alphabet without 0 O 1 I L.
-const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
-const BODY_LENGTH = 16
-
-export function generateToken(): string {
-  let body = ''
-  for (let i = 0; i < BODY_LENGTH; i++) body += ALPHABET[randomInt(ALPHABET.length)]
-  return 'XMAS-' + body.match(/.{4}/g)!.join('-')
-}
-
-/** Canonical form of what a user typed or pasted, or null if it can't be a token. */
-export function normalizeToken(input: string): string | null {
-  let body = input.toUpperCase().replace(/[\s-]/g, '')
-  if (body.startsWith('XMAS')) body = body.slice(4)
-  if (body.length !== BODY_LENGTH || [...body].some(ch => !ALPHABET.includes(ch))) return null
-  return 'XMAS-' + body.match(/.{4}/g)!.join('-')
-}
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
-export const tokenHint = (token: string) => token.slice(-4)
-export const randomId = () => randomBytes(32).toString('base64url')
+
+/** Constant-time string comparison (hashes both sides first so lengths never leak). */
+export function safeEqual(a: string, b: string): boolean {
+  const ha = createHash('sha256').update(a).digest()
+  const hb = createHash('sha256').update(b).digest()
+  return timingSafeEqual(ha, hb)
+}
 
 // Signed values: `${payload}.${mac}`, payload is base64url JSON.
 

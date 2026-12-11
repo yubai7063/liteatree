@@ -1,79 +1,36 @@
-# Production stack (deploy/README.md). Run through the `liteatree` wrapper that deploy/server-up.sh installs:
-#   docker compose -p liteatree -f /srv/liteatree/src/deploy/docker-compose.yml --env-file /srv/liteatree/.env …
-# TLS and the public ports belong to the server's existing Nginx Proxy Manager, which forwards
-# liteatree.site, www. and *. to liteatree-app:8787 over the shared Docker network. Nothing here publishes a port.
-name: liteatree
+# Single-container standalone deployment for Nginx Proxy Manager or direct access.
+# Almost zero configuration required: just run `docker compose up -d --build`.
+name: liteatree-local
 
 services:
-  db:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: tree
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: tree
-    volumes:
-      - ${DATA_ROOT:?set DATA_ROOT in .env}/pg:/var/lib/postgresql/data
-    networks: [internal]
-    shm_size: 128m
-    mem_limit: 512m
-    healthcheck:
-      test: ['CMD', 'pg_isready', '-U', 'tree', '-d', 'tree']
-      interval: 5s
-      timeout: 3s
-      retries: 20
-
   app:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: liteatree-app:latest
-    container_name: liteatree-app
+    image: liteatree-local:latest
+    container_name: liteatree-local
     restart: unless-stopped
     init: true
-    depends_on:
-      db: { condition: service_healthy }
-    environment:
-      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
-      APP_SECRET: ${APP_SECRET:?set APP_SECRET in .env}
-      DATABASE_URL: postgres://tree:${POSTGRES_PASSWORD}@db:5432/tree
-      BUY_URL: ${BUY_URL:-}
+    ports:
+      - "${PORT:-8787}:8787"
     volumes:
-      - ${DATA_ROOT}/media:/data/media
-      - ${DATA_ROOT}/backup:/data/backup:ro
-    networks: [internal, proxy]
-    mem_limit: 768m
+      # Persists config.json, site.json (access password), .secret, and uploaded media/
+      - ./data:/data
+    environment:
+      TRUST_PROXY: "true"
+      # Optional: auto-generated and persisted at /data/.secret when omitted
+      # APP_SECRET: ${APP_SECRET:-}
+    mem_limit: 512m
     healthcheck:
-      # Any HTTP answer means the server is up (an unknown Host gets a 404).
-      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:8787/').then(()=>process.exit(0),()=>process.exit(1))"]
-      interval: 10s
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
       timeout: 5s
-      retries: 6
-      start_period: 20s
+      retries: 5
+      start_period: 15s
 
-  backup:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    depends_on:
-      db: { condition: service_healthy }
-    entrypoint: ['/bin/sh', '/backup.sh']
-    environment:
-      PGHOST: db
-      PGUSER: tree
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: tree
-      TZ: Asia/Shanghai
-      BACKUP_HOUR: '4'
-      KEEP: '3'
-    volumes:
-      - ${DATA_ROOT}/backup:/backup
-      - ./backup.sh:/backup.sh:ro
-    networks: [internal]
-    mem_limit: 256m
-
-networks:
-  internal: {}
-  # Nginx Proxy Manager's network on the server (docker network ls).
-  proxy:
-    external: true
-    name: ${PROXY_NETWORK:-flowpier_default}
+# If Nginx Proxy Manager runs in Docker and you prefer forwarding by container name
+# instead of host port, uncomment the external network below and attach `app` to it:
+# networks:
+#   default:
+#     external: true
+#     name: npm_default
