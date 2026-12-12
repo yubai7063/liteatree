@@ -25,9 +25,7 @@ async function loadConfig() {
 const params=new URLSearchParams(location.search)
 // Preview mode: embedded in the console iframe (same origin), config arrives by postMessage.
 const preview=params.has('preview')
-// Low-end devices get the upstream lite path automatically; ?lite forces it, ?full disables it.
-const lite=params.has('lite') || (!params.has('full') && (
-  (navigator.hardwareConcurrency>0 && navigator.hardwareConcurrency<=4) || (navigator.deviceMemory>0 && navigator.deviceMemory<=2)))
+// Lite mode is off by default; enabled via TreeConfig (effects.lite) or ?lite, and ?full forces it off.
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const mediaUrl=(assetId,size)=>'/media/'+encodeURIComponent(assetId)+'/'+size
 const trackUrl=track=>track.assetId==='default'
@@ -100,6 +98,7 @@ function Help() {
 
 function App({ config }) {
   const { text, audio:{tracks} }=config
+  const lite=params.has('lite') || (!params.has('full') && config.effects.lite)
   const [intro,setIntro]=useState(!preview)
   const [revealing,setRevealing]=useState(preview)
   const [panel,setPanel]=useState(null)
@@ -140,7 +139,7 @@ function App({ config }) {
       setError(true)
     })
     return ()=>{cancelled=true;world.current?.dispose();world.current=null}
-  },[revealing])
+  },[revealing, lite])
   useEffect(()=>{world.current?.apply(config)},[config])
   useEffect(()=>{world.current?.setMode(mode)},[mode])
 

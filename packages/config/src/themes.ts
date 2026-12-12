@@ -47,6 +47,21 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     weather: { snow: 0.3 },
     effects: { bloom: 0.45 },
   },
+
+  // Deep space: a tree woven from swirling light strands over a blue-and-gold galaxy disc,
+  // with an orbit-ringed star on top. The renderer switches to its galaxy tree for this theme.
+  'galaxy-dream': {
+    sky: { type: 'starfield', colors: ['#070b18', '#010207', '#141c3a', '#2a3a6a', '#1c1640', '#e8eeff'], starDensity: 1 },
+    terrain: {
+      type: 'none',
+      palette: ['#05070f', '#05070f', '#04060d', '#151b2c', '#05070f', '#04060c', '#010204', '#ffd48c'],
+      fog: { color: '#03050b', near: 40, far: 90 },
+    },
+    tree: { primary: '#eef2ff', accent: '#ffd27a', needles: 'frost', particles: 9000, topper: 'star' },
+    decor: { boxColors: ['#2c4377', '#dfe6f0'], bellColor: '#c8d6e8', garland: 'ice' },
+    weather: { snow: 0.2 },
+    effects: { bloom: 0.55 },
+  },
 }
 
 export const THEME_LABELS: Record<ThemeId, string> = {
@@ -54,4 +69,5 @@ export const THEME_LABELS: Record<ThemeId, string> = {
   'starry-night': '星空静夜',
   'twilight-town': '暮色小镇',
   'golden-candle': '暖金烛光',
+  'galaxy-dream': '鎏金星河',
 }

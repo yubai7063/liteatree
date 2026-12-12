@@ -34,7 +34,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     garland: 'warm',
   },
   weather: { snow: 0.7 },
-  effects: { bloom: 0.31 },
+  effects: { bloom: 0.31, lite: false },
   text: {
     pageTitle: 'Merry Christmas',
     name: '',

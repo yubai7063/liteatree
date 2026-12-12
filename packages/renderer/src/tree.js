@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { random } from './random'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { makeGalaxy } from './galaxy'
 
 const TAU = Math.PI * 2
 const startY = -5.5
@@ -500,8 +501,18 @@ export function makeTree(lite, config) {
   let topper=star(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
-  let particles, previous
+  let particles, previous, galaxy=null
+  const galaxyStyle=()=>previous?.style==='galaxy'
   function update(settings) {
+    if(settings.style==='galaxy') {
+      if(!galaxy || ['particles','primary','accent','style'].some(key=>previous[key]!==settings[key])) {
+        if(galaxy){tree.remove(galaxy.group);galaxy.dispose()}
+        galaxy=makeGalaxy(lite,settings,{makePoints,burstTarget,widthAt,startY,height})
+        tree.add(galaxy.group)
+      }
+    } else if(galaxy) {
+      tree.remove(galaxy.group);galaxy.dispose();galaxy=null
+    }
     if(!previous || ['particles','primary','accent'].some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
@@ -529,6 +540,13 @@ export function makeTree(lite, config) {
     root:tree, update,
     frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble=1}) {
       if(!reduce && floating<.05) tree.rotation.y+=dt*.12
+      if(galaxyStyle() && galaxy) {
+        body.visible=false
+        particles.visible=false
+        galaxy.frame({time,dt,spread,burstWidth,floating,audio,pixels,reduce,assemble})
+        return
+      }
+      particles.visible=true
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)

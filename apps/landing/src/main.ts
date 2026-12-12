@@ -8,6 +8,7 @@ import treeMobile from '@tree/ui/assets/tree-mobile.webp'
 import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
+import galaxyDream from '@tree/ui/assets/theme-galaxy-dream.jpg'
 
 createIcons({ icons: { ArrowRight, CalendarClock, Globe, Images, Lock, Music, Sparkles, TreePine } })
 
@@ -21,6 +22,7 @@ const posters: Record<ThemeId, string | null> = {
   'starry-night': starryNight,
   'twilight-town': twilightTown,
   'golden-candle': goldenCandle,
+  'galaxy-dream': galaxyDream,
 }
 
 // The console lives on admin.{domain}; sites live on {sub}.{domain} (ARCHITECTURE §3).

@@ -5,14 +5,15 @@ import auroraPeaks from '@tree/ui/assets/tree-desktop.webp'
 import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
-import { Dialog, Seg } from '../ui/kit'
+import galaxyDream from '@tree/ui/assets/theme-galaxy-dream.jpg'
+import { Dialog, Seg, Switch } from '../ui/kit'
 import { accents, boxColors, primaries, same, SKY_ACCENT_LABEL, skyAccents, type Swatch } from './palettes'
 
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
 
 const THEME_IMAGES: Record<ThemeId, string> = {
-  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle,
+  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle, 'galaxy-dream': galaxyDream,
 }
 
 export function ThemePane({ config, edit }: PaneProps) {
@@ -102,7 +103,7 @@ export function ScenePane({ config, edit }: PaneProps) {
       <Range label="雪量" value={weather.snow} min={0} max={1} step={0.05} display={weather.snow === 0 ? '不下雪' : level(weather.snow, ['小', '中', '大'])}
         onChange={snow => edit(c => ({ ...c, weather: { snow } }))} />
       <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} display={effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
-        onChange={bloom => edit(c => ({ ...c, effects: { bloom } }))} />
+        onChange={bloom => edit(c => ({ ...c, effects: { ...c.effects, bloom } }))} />
     </section>
   </>
 }
@@ -143,6 +144,13 @@ export function TreePane({ config, edit }: PaneProps) {
       <h4>灯串</h4>
       <Seg label="灯串" value={decor.garland} onChange={garland => setDecor({ garland })}
         options={[{ value: 'warm', label: '暖光' }, { value: 'candy', label: '糖果' }, { value: 'ice', label: '冰蓝' }]} />
+    </section>
+    <section className="grp">
+      <h4>性能</h4>
+      <div className="row">
+        <div className="t"><span>轻量模式（Lite）</span><span className="hint">开启后减少粒子与后期泛光，老旧手机也能流畅查看。</span></div>
+        <Switch label="轻量模式" checked={config.effects.lite} onChange={lite => edit(c => ({ ...c, effects: { ...c.effects, lite } }))} />
+      </div>
     </section>
   </>
 }

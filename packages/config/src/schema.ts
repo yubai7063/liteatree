@@ -7,7 +7,7 @@ const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected #rrggbb')
 const unit = z.number().min(0).max(1)
 const text = (max: number) => z.string().max(max)
 
-export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle'] as const
+export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle', 'galaxy-dream'] as const
 export const SKY_TYPES = ['aurora', 'starfield', 'gradient'] as const
 export const TERRAIN_TYPES = ['mountains', 'forest', 'town', 'none'] as const
 export const NEEDLES = ['spruce', 'frost', 'emerald'] as const
@@ -49,7 +49,7 @@ export const TreeConfigSchema = z.object({
     garland: z.enum(GARLANDS),
   }),
   weather: z.object({ snow: unit }),
-  effects: z.object({ bloom: unit }),
+  effects: z.object({ bloom: unit, lite: z.boolean() }),
   text: z.object({
     pageTitle: text(40),
     name: text(24),

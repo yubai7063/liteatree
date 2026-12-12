@@ -25,6 +25,7 @@ function treeSettings(config, lite) {
     primary:tree.primary, accent:tree.accent,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
+    style:config.theme==='galaxy-dream'?'galaxy':'classic',
   }
 }
 const snowCount=(config,lite)=>Math.round(config.weather.snow*(lite?570:2000))
@@ -306,7 +307,8 @@ export function createWorld(element, initialConfig, options={}) {
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
+    if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
+    field.group.visible=config.theme!=='galaxy-dream'
     const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))

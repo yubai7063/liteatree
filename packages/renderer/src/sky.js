@@ -12,7 +12,7 @@ const skyFragment = `
   uniform float mobile;
   uniform float lightweight;
   uniform vec3 horizonColor, zenithColor, auroraLow, auroraHigh, auroraViolet, starColor;
-  uniform float auroraAmount, milkyAmount, glowAmount, starCut1, starCut2;
+  uniform float auroraAmount, milkyAmount, glowAmount, starCut1, starCut2, moonAmount;
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
@@ -75,8 +75,8 @@ const skyFragment = `
     vec2 moonSurface=moon*68.;
     float moonLight=.54+.28*clouds(moonSurface*8.)+.24*sqrt(max(0.,1.-length(moonSurface)));
     float crescent=smoothstep(.015,.023,length(moon-vec2(.008,.004)));
-    c+=vec3(.73,.80,.82)*moonMask*moonLight*(.09+.91*crescent);
-    c+=vec3(.16,.22,.31)*exp(-moonR*31.)*.48;
+    c+=vec3(.73,.80,.82)*moonMask*moonLight*(.09+.91*crescent)*moonAmount;
+    c+=vec3(.16,.22,.31)*exp(-moonR*31.)*.48*moonAmount;
     float grain=hash(gl_FragCoord.xy+fract(time)*.001)-.5;
     gl_FragColor=vec4(pow(max(c+grain*.013,0.),vec3(2.45)),1.);
     #include <colorspace_fragment>
@@ -99,7 +99,7 @@ export function makeSky(lite, config) {
   const camera = new T.Camera()
   const quad = new T.PlaneGeometry(2, 2)
   const uniforms = { time:{value:0}, aspect:{value:1}, mobile:{value:0}, lightweight:{value:lite?1:0},
-    auroraAmount:{value:1}, milkyAmount:{value:0}, glowAmount:{value:0}, starCut1:{value:.73}, starCut2:{value:.94} }
+    auroraAmount:{value:1}, milkyAmount:{value:0}, glowAmount:{value:0}, starCut1:{value:.73}, starCut2:{value:.94}, moonAmount:{value:1} }
   for(const name of COLOR_UNIFORMS) uniforms[name]={value:new T.Vector3()}
   const sky = new T.Mesh(quad, new T.ShaderMaterial({ uniforms, vertexShader:screenVertex, fragmentShader:skyFragment, depthTest:false, depthWrite:false }))
   sky.frustumCulled = false
@@ -116,10 +116,10 @@ export function makeSky(lite, config) {
   scene.add(terrain)
   let width=0, height=0, painted=''
   function paint(next) {
-    const key=JSON.stringify([next.terrain.type,next.terrain.palette,width,height])
+    const key=JSON.stringify([next.terrain.type,next.terrain.palette,next.theme,width,height])
     if(!width || key===painted)return
     painted=key
-    drawTerrain(texture.image, width, height, lite, next.terrain)
+    drawTerrain(texture.image, width, height, lite, next.terrain, next.theme==='galaxy-dream')
     texture.needsUpdate = true
   }
   function update(next) {
@@ -131,6 +131,7 @@ export function makeSky(lite, config) {
     COLOR_UNIFORMS.forEach((name,i)=>uniforms[name].value.copy(raw(s.colors[i]??s.colors[s.colors.length-1])))
     uniforms.starCut1.value=T.MathUtils.lerp(.9,.56,s.starDensity)
     uniforms.starCut2.value=T.MathUtils.lerp(.985,.895,s.starDensity)
+    uniforms.moonAmount.value=next.theme==='galaxy-dream'?0:1
     paint(next)
   }
   update(config)
