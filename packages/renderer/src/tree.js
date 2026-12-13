@@ -605,6 +605,8 @@ export function makeTree(lite, config) {
         galaxy.frame({time,dt,spread,burstRadius,burstCore,audio,pixels,reduce,assemble})
         return
       }
+      // Leaving 鎏金星河 must undo what its branch hid above, or the classic tree stays invisible.
+      body.visible=true
       particles.visible=true
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
