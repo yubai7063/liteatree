@@ -17,7 +17,7 @@ const silence={current:0}
 
 // TreeConfig → the settings object tree.js understands. Lite mode keeps the
 // upstream ?lite budget (1500 particles, 80 boxes / bells at default counts).
-function treeSettings(config, lite) {
+export function treeSettings(config, lite) {
   const { tree, decor }=config
   return {
     particles:lite?Math.round(tree.particles/4):tree.particles,

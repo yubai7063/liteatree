@@ -28,6 +28,13 @@ function introTarget(rng) {
 // unit ball; scene.js sizes it to the screen. Length 0..1 lands in the dense core (radius burstCore), 1..2 in
 // the sparse outer shell (burstCore..burstRadius). inner/outer bias the radial spread toward the surface.
 const burstCenterY = startY + height * .5
+// Toppers ride into the middle of the burst ball and back. The stardust moves linearly in spread
+// (pointVertex), so a linear blend keeps the topper in step with it; spread is already damped in scene.js.
+// The resting point sits a little above the ball's centre: the photo cards' top row (gallery.js, up to
+// y≈1.8 on the radius-8 ring) would otherwise pass in front of it; from the default and portrait cameras
+// this clears them and still reads as the middle of the ball, whose top spills past the screen edge.
+const topperBurstY = burstCenterY + 1.3
+function topperHeight(top, spread) { return T.MathUtils.lerp(top, topperBurstY, spread) }
 function burstTarget(rng, inner = .28, outer = 1) {
   const yaw=rng()*TAU
   const vertical=rng()*2-1
@@ -345,10 +352,11 @@ const TOPPERS={
       return [x/17,(y+2)/17,0]
     }) },
 }
+const topperY=startY+height+.57
 function star(type='star', introDissolve) {
   const look=TOPPERS[type]??TOPPERS.star
   const group=new T.Group()
-  group.position.y=startY+height+.57
+  group.position.y=topperY
   const geom=new T.BufferGeometry()
   const vertices=[], colors=[]
   const rim=color(look.rim).multiplyScalar(1.52), highlight=color(look.highlight).multiplyScalar(2.8)
@@ -564,7 +572,7 @@ export function makeTree(lite, config) {
     if(settings.style==='galaxy') {
       if(!galaxy || ['style',...STARDUST_KEYS].some(key=>previous[key]!==settings[key])) {
         if(galaxy){tree.remove(galaxy.group);galaxy.dispose()}
-        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height})
+        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height,topperHeight})
         tree.add(galaxy.group)
       }
     } else if(galaxy) {
@@ -605,6 +613,8 @@ export function makeTree(lite, config) {
         galaxy.frame({time,dt,spread,burstRadius,burstCore,audio,pixels,reduce,assemble})
         return
       }
+      // Leaving 鎏金星河 must undo what its branch hid above, or the classic tree stays invisible.
+      body.visible=true
       particles.visible=true
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
@@ -624,6 +634,7 @@ export function makeTree(lite, config) {
       jewelry.boxes.scale.setScalar(Math.max(.001,ornamentIn))
       jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
+      topper.group.position.y=topperHeight(topperY,spread)
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
       topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
