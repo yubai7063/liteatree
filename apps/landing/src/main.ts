@@ -84,8 +84,8 @@ function webgl() {
 async function start() {
   try {
     const [{ createWorld }, config] = await Promise.all([import('@tree/renderer'), themeConfig(theme)])
-    // Phones get the lighter particle budget; the hero is decoration, not the product.
-    world = createWorld(scene, config, { mode: 'view', lite: innerWidth < 860 })
+    // The lite path only on request (?lite); it is never chosen from the screen size.
+    world = createWorld(scene, config, { mode: 'view', lite: params.has('lite') })
     const current = await themeConfig(theme)
     if (current.theme !== config.theme) world.apply(current)
     requestAnimationFrame(() => scene.setAttribute('data-live', ''))

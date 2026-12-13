@@ -180,7 +180,7 @@ TreeConfig {
   decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
              garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
-  effects: { bloom: 0..1, lite: boolean }   // lite：所有访客都走 lite 渲染；低端设备不论开关都自动 lite
+  effects: { bloom: 0..1, lite: boolean }   // lite：所有访客都走 lite 渲染；不按设备自动开启
   text:    { pageTitle, name, message, introText,
              countdown: { enabled, mode: 'countdown' | 'elapsed', target: 'christmas' | ISODate, label, suffix, units: 'days' | 'years' | 'clock' } }
   gallery: { photos: [{ assetId, caption }] }          // 顺序即展示顺序
@@ -222,9 +222,9 @@ TreeConfig {
 - 天空和地形改成插拔式模块，每个模块实现同一个接口：`{ object, update(cfg), tick(t), dispose() }`。
 - 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto })`、`world.apply(config)`、`world.setPaused(paused)`、`world.dispose()`。
 - 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
-- **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
+- **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；只有站点开了轻量模式或网址带 `?lite` 才进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
 - **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场页、不播放音乐。
-- **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；站点开了「轻量模式」（`effects.lite`）时所有访客都进入 lite；`?lite` 强制开启，`?full` 强制关闭。
+- **lite 开关**：不按设备自动进入 lite。站点开了「轻量模式」（`effects.lite`）时所有访客都进入 lite；`?lite` 强制开启，`?full` 关闭 `effects.lite`。
 - 删除原项目的 `?gift` 分享功能、IndexedDB 存储和设置面板。
 
 ---
@@ -235,7 +235,7 @@ TreeConfig {
 
 ### 10.1 首页展示页（`apps/landing`）
 - 全屏的 3D 示例圣诞树作为背景，加上标语、功能亮点和「进入控制台」按钮。
-- 实现（P3）：原生 TS + Vite，直接引入 `@tree/renderer`（懒加载，首屏 JS 约 10KB）；四个主题卡片用 `resolveConfig({ theme })` 切换实时画面。低端设备（同 §9 的判断）、`prefers-reduced-motion` 或没有 WebGL 时只显示静态海报；首屏滚出视口时暂停渲染。
+- 实现（P3）：原生 TS + Vite，直接引入 `@tree/renderer`（懒加载，首屏 JS 约 10KB）；四个主题卡片用 `resolveConfig({ theme })` 切换实时画面。低端设备（`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2`）、`prefers-reduced-motion` 或没有 WebGL 时只显示静态海报；动态画面只在 `?lite` 时走 lite；首屏滚出视口时暂停渲染。
 - 「进入控制台」指向 `admin.{当前域名}`；示例地址用当前域名。购买链接来自环境变量 `BUY_URL`：服务端把它写进 `<meta name="tree:buy">`，为空时页面隐藏「去购买」。
 - 设计稿里季节说明旁的「了解导出」按钮暂不显示，等导出功能上线（P5）再加。
 
