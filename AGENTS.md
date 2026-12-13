@@ -21,7 +21,7 @@ P0 (ARCHITECTURE §15) is built: pnpm monorepo, `packages/config` (TreeConfig zo
 
 - `npm i -g pnpm@9` once (Node 26 ships without corepack), then `pnpm install`.
 - `pnpm test` (vitest), `pnpm typecheck`, `pnpm build`.
-- `pnpm dev:viewer` → http://127.0.0.1:5173/. Without `window.__TREE__` the viewer loads `apps/viewer/public/fixtures/{name}.json` via `?fixture=name` (default `default`). Add `?lite` for the low-end path.
+- `pnpm dev:viewer` → http://127.0.0.1:5173/. Without `window.__TREE__` the viewer loads `apps/viewer/public/fixtures/{name}.json` via `?fixture=name` (default `default`). Add `?lite` for the lite path (otherwise only `effects.lite` turns it on; it is never automatic).
 - Fixtures exist for each theme (`?fixture=starry-night` …). `?preview` skips the intro, as in the console iframe; `/dev/preview.html` is a dev-only harness that drives it with `postMessage`.
 - Server: Docker must be running. `pnpm dev:db` starts PostgreSQL on 127.0.0.1:5433 (`deploy/docker-compose.dev.yml`); copy `apps/server/.env.example` to `.env`; `pnpm build` so `apps/viewer/dist` exists; `pnpm dev:server` → http://admin.localhost:8787 (API, `/_v/?preview`) and http://{sub}.localhost:8787 (viewer). Migrations run at startup. Tokens: `pnpm --filter @tree/server ops:tokens --count 3 --batch dev`; settings: `ops:settings` (ARCHITECTURE §16.4).
 - Console and landing: `pnpm build` once, then the server serves them at http://admin.localhost:8787 and http://localhost:8787. For hot reload, `pnpm dev:console` (http://127.0.0.1:5174, proxies `/api`, `/media`, `/_v` to the dev server) and `pnpm dev:landing` (http://127.0.0.1:5175; its console links only work when served by the server). Ops account: `pnpm ops:init` (prints the TOTP QR code); the ops console is at `/ops`.
