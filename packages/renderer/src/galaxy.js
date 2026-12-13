@@ -62,12 +62,12 @@ export const GALAXY_FIT_POINTS = [[0, 9.5, 0], [0, -6.1, 8.1], [-8.1, -6.1, 0], 
 const tint = (hex, gain) => new T.Color(hex).multiplyScalar(gain).toArray()
 
 /**
- * helpers: { makePoints, introTarget, burstTarget, widthAt, startY, height } from tree.js
+ * helpers: { makePoints, introTarget, burstTarget, widthAt, startY, height, topperHeight } from tree.js
  * settings: tree.js settings (particles, primary, accent, primaryEnabled, primaryBrightness, accentEnabled,
  * accentBrightness, colorMix)
  */
 export function makeGalaxy(lite, settings, helpers) {
-  const { makePoints, introTarget, burstTarget, widthAt, startY, height } = helpers
+  const { makePoints, introTarget, burstTarget, widthAt, startY, height, topperHeight } = helpers
   const group = new T.Group()
   const rng = random(52817), burstRng = random(91733), sphereRng = random(30411)
   // With the primary stardust switched off the strands fall back to the warm white of the classic stardust.
@@ -202,7 +202,8 @@ export function makeGalaxy(lite, settings, helpers) {
 
   // --- Topper: a bright star core inside three orbit rings ---
   const topper = new T.Group()
-  topper.position.y = startY + height + .55
+  const topperY = startY + height + .55
+  topper.position.y = topperY
   const core = makePoints([
     { position: [0, 0, 0], drift: [0, 0, 0], color: tint('#f4f8ff', 1.3), seed: .3, size: 120, kind: .85 },
     { position: [0, 0, 0], drift: [0, 0, 0], color: tint('#9fc8ff', .5), seed: .7, size: 200, kind: 0 },
@@ -286,6 +287,7 @@ export function makeGalaxy(lite, settings, helpers) {
       // Topper grows in once the strands have mostly arrived.
       const reveal = T.MathUtils.smoothstep(assemble, .62, .95)
       topper.visible = reveal > .01
+      topper.position.y = topperHeight(topperY, spread)
       topper.scale.setScalar(Math.max(.001, reveal * (1 + audio * .15)))
       lamp.intensity = (4 + audio * 10) * reveal
       if (!reduce) rings.forEach((ring, i) => { ring.rotation.y = time * (.6 + i * .25) * (i % 2 ? -1 : 1) })
