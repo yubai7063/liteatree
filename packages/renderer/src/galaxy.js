@@ -6,7 +6,7 @@ import { stardustShares } from '@tree/config/stardust'
 // an orbit-ringed star on top, a blue-and-gold galaxy disc underneath, and an
 // opening where three particle rings orbit a core before the tree swirls in.
 // Everything except the topper rings is points, so the tree joins the shared
-// vortex intro, burst and float animations of makePoints (tree.js). Colours follow the stardust settings:
+// vortex intro and burst animations of makePoints (tree.js). Colours follow the stardust settings:
 // the strands are the primary, the tip sparkles split by the coloured-stardust shares (stardustShares).
 
 const TAU = Math.PI * 2
@@ -253,7 +253,7 @@ export function makeGalaxy(lite, settings, helpers) {
 
   return {
     group,
-    frame({ time, dt, spread, burstRadius, burstCore, floating, audio, pixels, reduce, assemble }) {
+    frame({ time, dt, spread, burstRadius, burstCore, audio, pixels, reduce, assemble }) {
       for (const points of pointSets) {
         const u = points.material.uniforms
         u.time.value = time; u.pixels.value = pixels; u.audio.value = audio
@@ -264,9 +264,8 @@ export function makeGalaxy(lite, settings, helpers) {
       introCore.material.uniforms.assemble.value = 1
       for (const points of [strandPoints, sparklePoints]) {
         const u = points.material.uniforms
-        u.spread.value = spread; u.floating.value = floating; u.burstRadius.value = burstRadius; u.burstCore.value = burstCore
+        u.spread.value = spread; u.burstRadius.value = burstRadius; u.burstCore.value = burstCore
       }
-      discPoints.material.uniforms.floating.value = floating * .35
       if (!reduce) discGroup.rotation.y -= dt * .06
 
       // Opening rings: orbit, then collapse into the core as the swirl begins.
@@ -285,7 +284,7 @@ export function makeGalaxy(lite, settings, helpers) {
       }
 
       // Topper grows in once the strands have mostly arrived.
-      const reveal = T.MathUtils.smoothstep(assemble, .62, .95) * (1 - floating)
+      const reveal = T.MathUtils.smoothstep(assemble, .62, .95)
       topper.visible = reveal > .01
       topper.scale.setScalar(Math.max(.001, reveal * (1 + audio * .15)))
       lamp.intensity = (4 + audio * 10) * reveal

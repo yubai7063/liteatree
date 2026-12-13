@@ -25,9 +25,8 @@ async function loadConfig() {
 const params=new URLSearchParams(location.search)
 // Preview mode: embedded in the console iframe (same origin), config arrives by postMessage.
 const preview=params.has('preview')
-// The renderer's lite path (fewer particles and flakes, no bloom). Low-end devices take it on their own; the site
-// owner can turn it on for every visitor (effects.lite, App below). ?lite forces it, ?full disables it.
-const lowEnd=(navigator.hardwareConcurrency>0 && navigator.hardwareConcurrency<=4) || (navigator.deviceMemory>0 && navigator.deviceMemory<=2)
+// The renderer's lite path (fewer particles and flakes, no bloom). It is never chosen from the device: only the site
+// owner's switch (effects.lite, App below) or ?lite turns it on; ?full overrides effects.lite.
 const emptyHand={x:.5,y:.5,present:false,gesture:'idle'}
 const mediaUrl=(assetId,size)=>'/media/'+encodeURIComponent(assetId)+'/'+size
 const trackUrl=track=>track.assetId==='default'
@@ -132,7 +131,7 @@ function sceneLayout() {
 
 function App({ config }) {
   const { text, audio:{tracks} }=config
-  const lite=params.has('lite') || (!params.has('full') && (lowEnd || config.effects.lite))
+  const lite=params.has('lite') || (!params.has('full') && config.effects.lite)
   const [intro,setIntro]=useState(!preview)
   const [revealing,setRevealing]=useState(preview)
   const [panel,setPanel]=useState(null)

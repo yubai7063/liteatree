@@ -394,7 +394,9 @@ export function createWorld(element, initialConfig, options={}) {
       ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
       : mouse
     const handBurst=current.present && (current.gesture==='pinch'||current.gesture==='open')
-    const burst=mouse.pinch || handBurst
+    // A hold (mouse/touch/hand) bursts while held; the 星光漂浮 button holds the same burst until switched back.
+    const held=mouse.pinch || handBurst
+    const burst=held || mode==='float'
     if(current.present && current.gesture==='open' && !mouse.pinch) {
       if(!handOpen) { handOpen=true; lastHandX=current.x }
       else {
@@ -411,7 +413,9 @@ export function createWorld(element, initialConfig, options={}) {
     spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
     if(burst && spread>.999)spread=1
     if(!burst && spread<.0007)spread=0
-    floating=fit(floating,mode==='float'?1:0,2.8,dt)
+    // Float-mode weight: follows spread's pace so the trunk dissolves and returns with the foliage.
+    floating=fit(floating,mode==='float'?1:0,mode==='float'?7.6:5.9,dt)
+    if(floating<.0007)floating=0
     level=fit(level,audio.current,6,dt)
     if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
     field.group.visible=config.theme!=='galaxy-dream'
@@ -424,8 +428,8 @@ export function createWorld(element, initialConfig, options={}) {
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
-    const next=burst?'burst':hovered?'hover':'idle'
-    if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
+    const next=held?'burst':hovered?'hover':'idle'
+    if(next!==status){status=next;onStatus(next);surface.style.cursor=held?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
   }
