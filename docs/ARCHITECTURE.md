@@ -235,7 +235,7 @@ TreeConfig {
 
 ### 10.1 首页展示页（`apps/landing`）
 - 全屏的 3D 示例圣诞树作为背景，加上标语、功能亮点和「进入控制台」按钮。
-- 实现（P3）：原生 TS + Vite，直接引入 `@tree/renderer`（懒加载，首屏 JS 约 10KB）；四个主题卡片用 `resolveConfig({ theme })` 切换实时画面。低端设备（`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2`）、`prefers-reduced-motion` 或没有 WebGL 时只显示静态海报；动态画面只在 `?lite` 时走 lite；首屏滚出视口时暂停渲染。
+- 实现（P3）：原生 TS + Vite，直接引入 `@tree/renderer`（懒加载，首屏 JS 约 10KB）；四个主题卡片用 `resolveConfig({ theme })` 切换实时画面。首屏一律放 3D 画面（带 `?lite` 时走 lite），不按设备或 `prefers-reduced-motion` 降级；只有浏览器不支持 WebGL 时才显示静态海报；首屏滚出视口时暂停渲染。
 - 「进入控制台」指向 `admin.{当前域名}`；示例地址用当前域名。购买链接来自环境变量 `BUY_URL`：服务端把它写进 `<meta name="tree:buy">`，为空时页面隐藏「去购买」。
 - 设计稿里季节说明旁的「了解导出」按钮暂不显示，等导出功能上线（P5）再加。
 

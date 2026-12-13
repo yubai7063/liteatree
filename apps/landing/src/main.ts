@@ -38,12 +38,9 @@ document.querySelectorAll<HTMLAnchorElement>('a[data-buy]').forEach(link => {
   link.hidden = false
 })
 
-// Hero: the real renderer, or a static poster on low-end devices, with reduced motion, or without WebGL.
+// Hero: always the real renderer (lite with ?lite); the static poster stays only as the fallback without WebGL.
 const params = new URLSearchParams(location.search)
-const nav = navigator as Navigator & { deviceMemory?: number }
-const lowEnd = (nav.hardwareConcurrency > 0 && nav.hardwareConcurrency <= 4) || (nav.deviceMemory !== undefined && nav.deviceMemory <= 2)
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-const live = params.has('full') || (!params.has('lite') && !lowEnd && !still && webgl())
+const live = webgl()
 
 const scene = document.getElementById('scene')!
 const buttons = [...document.querySelectorAll<HTMLButtonElement>('.th')]
