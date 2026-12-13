@@ -12,7 +12,7 @@
 - 每个 token 对应一个圣诞树页面、一个二级域名、1GB 存储空间。
 - 用户只面对网页控制台：编辑、预览、发布、导出，所有技术细节由平台完成。
 - 大陆访问者可稳定打开页面（香港服务器）。
-- 季节性运营：12/15 上线 V1，2 月底停服并销毁全部数据，用户可提前导出离线包。
+- 季节性运营：12/15 上线 V1，2027-02-28 停服并销毁全部数据，用户可提前导出离线包。
 
 **非目标（V1）**
 - 用户绑定自有域名（Custom Hostnames）。
@@ -25,7 +25,7 @@
 
 | 领域 | 决策 |
 |---|---|
-| 运营周期 | 12/15 上线 V1，之后持续追加功能；12/28 起提醒停服；服务器撑到 2027 年 2 月底，到期执行销毁脚本 |
+| 运营周期 | 12/15 上线 V1，之后持续追加功能；2027-01-01 起在控制台提醒停服（查看页和首页不显示）；2027-02-28 24 点（北京时间）停服，当晚手动执行销毁脚本 |
 | 服务器 | 香港机房（不经过阿里云/腾讯云），从小配置起步，按需升级；全部数据存本地磁盘。和其他服务共用一台机器（`flowpier`，4 核 / 4GB），80/443 由已有的 Nginx Proxy Manager 占用（2026-12-09 确认） |
 | 域名 / DNS | 在 Cloudflare Registrar 注册（2026-12-09，原计划 NameSilo），DNS 由 Cloudflare 托管，**只做 DNS 解析，不开代理**。域名为 `liteatree.site`（2026-12-09 确定），代码里一律读环境变量 `APP_DOMAIN`，不写死（设计稿里的 `christmastree.site` 只是占位）；本地开发用 `APP_DOMAIN=localhost`，子域名走 `*.localhost` |
 | 入口 / 证书 | 服务器上已有的 Nginx Proxy Manager 负责 443 和证书（2026-12-09 确认，取代原定的 Caddy）：一个 Proxy Host 包含 `{域名}` 和 `*.{域名}`（`www` 由泛域名覆盖，单独列出会被 Let's Encrypt 拒绝），转发到 `liteatree-app:8787`；通过 Cloudflare DNS API 做 DNS-01 验证，签发泛域名证书。我们的容器不对外开端口。配置步骤见 `deploy/README.md` |
@@ -106,7 +106,7 @@
 4. 勾选同意服务说明。
 5. 进入编辑器，默认使用「极光雪山」主题生成草稿。
 
-停服日期前 7 天关闭新 token 的激活。
+停服日期前 7 天关闭新 token 的激活（按 `Date.parse(shutdownAt)` 即 UTC 零点计算；停服日期 2027-02-28 时为北京时间 2027-02-21 08:00）。
 
 ### 4.4 隔离
 - 所有 API 都从 session 取 `user_id`，不接受客户端传入的归属字段。
@@ -161,7 +161,7 @@
 ```ts
 TreeConfig {
   version: 2
-  theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle'
+  theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle' | 'galaxy-dream'   // galaxy-dream（鎏金星河）换用银河光丝树（renderer galaxy.js）
   sky:     { horizon, zenith,                                      // 底色
              stars:    { enabled, density, brightness, size, color, twinkle, twinkleSpeed },
              aurora:   { enabled, intensity, height, tilt, colors: [低, 高, 紫] },
@@ -180,7 +180,7 @@ TreeConfig {
   decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
              garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
-  effects: { bloom: 0..1 }
+  effects: { bloom: 0..1, lite: boolean }   // lite：所有访客都走 lite 渲染；低端设备不论开关都自动 lite
   text:    { pageTitle, name, message, introText,
              countdown: { enabled, mode: 'countdown' | 'elapsed', target: 'christmas' | ISODate, label, suffix, units: 'days' | 'years' | 'clock' } }
   gallery: { photos: [{ assetId, caption }] }          // 顺序即展示顺序
@@ -224,7 +224,7 @@ TreeConfig {
 - 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
 - **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
 - **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场页、不播放音乐。
-- **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；`?lite` 强制开启，`?full` 强制关闭。
+- **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；站点开了「轻量模式」（`effects.lite`）时所有访客都进入 lite；`?lite` 强制开启，`?full` 强制关闭。
 - 删除原项目的 `?gift` 分享功能、IndexedDB 存储和设置面板。
 
 ---
@@ -245,7 +245,7 @@ TreeConfig {
 - 编辑内容自动保存为草稿；「发布」后才更新线上页面；显示「有未发布的修改」。
 - 分享：复制页面链接、生成二维码。
 - 显示存储用量（x / 1GB）；开启统计时显示访问次数。
-- 设置了停服日期且已到提醒期（12/28 起）时，显示停服横幅和导出入口。
+- 设置了停服日期且已到提醒期（2027-01-01 起）时，显示停服横幅和导出入口。
 - 页面上可以放指向首页的链接（只在控制台放，展示页不放）。
 
 ### 10.3 运营后台（`apps/console` 的 `/ops` 路由）
@@ -277,10 +277,10 @@ my-christmas-tree/
 
 ## 12. 停服流程
 
-1. 运营后台设置停服日期（预计 2027 年 2 月底）。
-2. **12/28 起**，控制台显示停服横幅：「本服务将于 X 月 X 日关闭，请及时导出」。查看页不显示。
-3. 停服前 7 天关闭新 token 的激活。
-4. 停服日执行 `deploy/destroy.sh`：停止服务 → 用 `shred` 覆盖后删除数据库、媒体、备份和密钥。服务器与其他服务共用，所以不再写满磁盘覆盖空闲空间（2026-12-09 调整）；Nginx Proxy Manager 配置、服务商快照和 DNS 记录手动删除。
+1. 停服日期 `shutdownAt = 2027-02-28`（2 月 28 日 24 点，北京时间），提醒开始日期 `noticeFrom = 2027-01-01`。两者已用 `ops:settings` 写入线上数据库，也是 `apps/server/src/settings.ts` 里的默认值（数据库里的值优先）。
+2. **2027-01-01 起**，控制台显示停服横幅：「本服务将于 X 月 X 日关闭，请及时导出」。查看页和首页不显示。
+3. 停服前 7 天关闭新 token 的激活：按 `Date.parse('2027-02-28')`（UTC 零点）往前推 7 天，即北京时间 2027-02-21 08:00。
+4. 2 月 28 日当晚手动执行 `deploy/destroy.sh`：停止服务 → 用 `shred` 覆盖后删除数据库、媒体、备份和密钥。服务器与其他服务共用，所以不再写满磁盘覆盖空闲空间（2026-12-09 调整）；Nginx Proxy Manager 配置、服务商快照和 DNS 记录手动删除。
 
 服务说明（激活时必须勾选同意）：数据存放在香港服务器；服务预计 2 月底关闭，关闭后全部数据会被销毁，请提前导出；禁止上传违法内容，违规页面会被下线；token 请妥善保管。
 
@@ -336,9 +336,9 @@ docs/               设计文档
 | P2 | 12/11–12/13 | 服务端：数据库、token 登录和激活、子域名（激活时选定）、媒体上传和配额、草稿与发布、Host 路由注入配置、访问密码。开工前在本文补一节 API 路由清单 | 激活后能编辑、发布，并通过子域名访问 |
 | P3 | 12/12–12/14 | 用户控制台、运营后台（概览、token、站点）、首页；查看页的全屏看照片界面（先画设计稿；点开才加载大图，§9，2026-12-09 从 P2 挪来） | 完整走通「购买 → 激活 → 定制 → 分享」 |
 | P4 | 12/14–12/15 | 部署：Docker 镜像和 Compose、Nginx Proxy Manager 泛域名证书、备份、限流、CSP、上线检查（`deploy/README.md`） | 正式开卖 |
-| P5 | 12/16–12/22 | 导出离线包（§11，必须在 12/28 停服提醒前上线） | 导出的 zip 双击能离线打开 |
+| P5 | 12/16–12/22 | 导出离线包（§11，必须在 2027-01-01 停服提醒前上线） | 导出的 zip 双击能离线打开 |
 | 之后 | 12/16 起 | 运营后台「系统」页（停服日期、关闭激活、敏感词编辑；上线时先用 CLI / 配置文件代替）、访问统计、手势控制按钮、子域名改名（3 次上限 + 30 天冷却）、可交互物件（情书彩蛋等） | 持续发布 |
-| 停服 | 12/28 起提醒，约 2/28 | 停服横幅 → 关闭激活 → 销毁 | 数据全部清除 |
+| 停服 | 2027-01-01 起提醒（仅控制台），2/21 08:00 关闭激活，2/28 24 点停服 | 停服横幅 → 关闭激活 → 销毁 | 数据全部清除 |
 
 ---
 
@@ -441,7 +441,7 @@ docs/               设计文档
 | 命令 | 说明 |
 |---|---|
 | `pnpm ops:init` | 创建或重置运营账号：交互式输入用户名（默认 admin）和密码（至少 12 位，输两次），生成新的 TOTP 密钥并在终端显示二维码和 base32 密钥；同时注销所有运营 session。和 `auth.html` 里「验证器丢失时运行 `pnpm ops:init` 重新绑定」的文案一致 |
-| `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个）：`--shutdown 2027-02-28 --notice-from 2026-12-28 --activation on\|off --words words.txt`，不带参数时显示当前值 |
+| `pnpm ops:settings` | 「系统」页上线之前用它设置停服日期、提醒开始日期、是否开放激活，以及导入敏感词表（每行一个）：`--shutdown 2027-02-28 --notice-from 2027-01-01 --activation on\|off --words words.txt`，不带参数时显示当前值 |
 | `pnpm ops:tokens --count N --batch "备注"` | 运营后台上线之前用它批量生成 token，输出 CSV |
 | `pnpm db:migrate` | 执行数据库迁移（服务启动时也会自动执行） |
 

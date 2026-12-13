@@ -95,10 +95,12 @@ ssh -N -L 8181:127.0.0.1:81 flowpier
 ```bash
 ssh flowpier
 liteatree exec app tsx src/cli/ops-init.ts            # 运营账号：设置密码，用验证器扫终端里的二维码
-liteatree exec app tsx src/cli/settings.ts --shutdown 2027-02-28 --notice-from 2026-12-28
+liteatree exec app tsx src/cli/settings.ts --shutdown 2027-02-28 --notice-from 2027-01-01   # 已在线上设置；这两个日期也是代码里的默认值
 liteatree exec -T app tsx src/cli/settings.ts --words /dev/stdin < words.txt   # 可选：敏感词表，每行一个
 liteatree exec -T app tsx src/cli/tokens.ts --count 20 --batch "首批" > tokens.csv
 ```
+
+停服日期 2027-02-28 指 2 月 28 日 24 点（北京时间）停服，`deploy/destroy.sh` 在当晚手动运行。2027-01-01 起控制台显示停服提醒；查看页和首页不显示。新 token 的激活在 2027-02-21 08:00（北京时间）关闭：代码按 `Date.parse('2027-02-28')`（UTC 零点，即北京时间 2 月 28 日 08:00）往前推 7 天。数据库里没有这两项设置时，服务端使用同样的默认值；数据库里的值优先。
 
 `tokens.csv` 拿到本机后删除服务器上的副本。token 也可以在运营后台 `https://admin.liteatree.site/ops` 生成。
 

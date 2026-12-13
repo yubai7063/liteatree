@@ -27,11 +27,13 @@ function shades(palette) {
 
 const TERRAINS={ mountains, forest, town, none(){} }
 
-export function drawTerrain(canvas, width, height, lite, terrain) {
+export function drawTerrain(canvas, width, height, lite, terrain, space=false) {
   const scale = Math.min(1.6, devicePixelRatio || 1)
   canvas.width = Math.round(width*scale)
   canvas.height = Math.round(height*scale)
   const ctx = canvas.getContext('2d')
+  // Deep space (galaxy theme): no ground at all, the galaxy disc is 3D.
+  if(space)return
   ctx.scale(scale, scale)
   const w=width, h=height, narrow=w<760
   const env={ ctx, w, h, lite, narrow, rng:random(8072), horizon:narrow ? .585 : .694, ...shades(terrain.palette) }

@@ -2,16 +2,17 @@ import type { Queryable } from './db'
 
 /** The settings table (ARCHITECTURE §13). Set with `pnpm ops:settings` until the ops "system" page exists. */
 export interface Settings {
-  /** ISO date the service shuts down, e.g. 2027-02-28. */
+  /** ISO date the service shuts down (production: 2027-02-28, i.e. end of that day Beijing time). */
   shutdownAt: string | null
-  /** ISO date the console starts showing the shutdown banner (§12: 12/28). */
+  /** ISO date the console starts showing the shutdown banner (production: 2027-01-01). Console only. */
   noticeFrom: string | null
   /** Manual switch for new activations. */
   activationOpen: boolean
   sensitiveWords: string[]
 }
 
-const DEFAULTS: Settings = { shutdownAt: null, noticeFrom: null, activationOpen: true, sensitiveWords: [] }
+/** Production dates as defaults, so a fresh or cleared settings table still has them. Stored rows win. */
+const DEFAULTS: Settings = { shutdownAt: '2027-02-28', noticeFrom: '2027-01-01', activationOpen: true, sensitiveWords: [] }
 export const SETTING_KEYS = Object.keys(DEFAULTS) as (keyof Settings)[]
 
 export async function readSettings(db: Queryable): Promise<Settings> {
@@ -30,7 +31,11 @@ export async function writeSetting<K extends keyof Settings>(db: Queryable, key:
 
 const DAY = 86_400_000
 
-/** §4.3 / §12: activation closes when switched off or 7 days before shutdown. */
+/**
+ * §4.3 / §12: activation closes when switched off or 7 days before shutdown.
+ * `Date.parse('2027-02-28')` is UTC midnight, so with the production date it closes at
+ * 2027-02-21T00:00Z = 2027-02-21 08:00 Beijing time.
+ */
 export function activationOpen(settings: Settings, now: Date): boolean {
   if (!settings.activationOpen) return false
   if (!settings.shutdownAt) return true

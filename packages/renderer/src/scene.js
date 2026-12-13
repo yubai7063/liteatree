@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
 import { burstCenterY, makeTree, startY } from './tree'
+import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
 
@@ -29,6 +30,7 @@ function treeSettings(config, lite) {
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
     rotate:tree.rotate.enabled, rotateSpeed:tree.rotate.speed,
+    style:config.theme==='galaxy-dream'?'galaxy':'classic',
   }
 }
 // Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%
@@ -187,7 +189,11 @@ export function createWorld(element, initialConfig, options={}) {
   // Topper tip, the gift pile's lowest front edge, and its left and right sides
   // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
   // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
-  const fitPoints=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  // 鎏金星河 has no gift pile: its wider galaxy disc and ringed topper set the outline (galaxy.js).
+  const CLASSIC_FIT=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  const GALAXY_FIT=GALAXY_FIT_POINTS.map(p=>new T.Vector3(...p))
+  const fitStyle=next=>treeSettings(next,lite).style
+  let fitPoints=fitStyle(config)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
   const fitPoint=new T.Vector3()
   function measureFit(distance,w,h) {
     fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
@@ -407,7 +413,8 @@ export function createWorld(element, initialConfig, options={}) {
     if(!burst && spread<.0007)spread=0
     floating=fit(floating,mode==='float'?1:0,2.8,dt)
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
+    if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
+    field.group.visible=config.theme!=='galaxy-dream'
     const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
@@ -440,6 +447,10 @@ export function createWorld(element, initialConfig, options={}) {
     const previous=config
     config=next
     tree.update(treeSettings(next,lite))
+    if(fitStyle(next)!==fitStyle(previous)) {
+      fitPoints=fitStyle(next)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
+      resize()
+    }
     sky.update(next)
     tintLights(next)
     scene.fog.color.set(next.terrain.fog.color)
