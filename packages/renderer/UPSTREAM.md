@@ -44,6 +44,10 @@ Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours
 - The old ellipsoid (`introTarget`) still seeds the intro vortex (particle `drift`, ornaments' swirl), so the opening is unchanged.
 - Stardust mix: the primary now has a switch and brightness like the accent. Warm white and pale blue keep a fixed 20%; `tree.colorMix` splits the coloured 80% between the primary and the accent (`stardustShares` in `@tree/config/stardust`).
 
+## 星光漂浮 button (2026-12-13)
+
+Upstream's float mode (`setMode('float')`) shrank the whole tree body to nothing and pushed the stardust 76% of the way out, a different animation from the hold-to-bloom burst. The button now holds the same burst as a mouse, touch or hand hold (`spread` → 1 in `scene.js`) until it is switched back, so entering and leaving match a hold and a release. The only difference is the trunk: a smoothed `floating` weight dissolves it with the foliage. Auto-rotation no longer pauses in float mode, and the galaxy theme's float-only effects (disc spread, hidden topper) are gone with it. The status chip still reports `burst` only for an actual hold.
+
 ## Fonts
 
 Upstream named DM Sans first in the viewer's font stack but never shipped it, so browsers fell back to system fonts. `apps/viewer/public/fonts/dm-sans.woff2` is now bundled (Latin subset, variable weight, from `@fontsource-variable/dm-sans` 5.3.1, OFL; licence in `OFL-DM-Sans.txt`) and is the viewer's default face. CJK text still uses the system fonts. `noto-serif-headline.woff2` came from upstream and is not referenced.

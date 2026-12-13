@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
 import { burstCenterY, makeTree, startY } from './tree'
+import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
 
@@ -29,6 +30,7 @@ function treeSettings(config, lite) {
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
     needles:tree.needles, topper:tree.topper, garland:decor.garland,
     rotate:tree.rotate.enabled, rotateSpeed:tree.rotate.speed,
+    style:config.theme==='galaxy-dream'?'galaxy':'classic',
   }
 }
 // Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%
@@ -187,7 +189,11 @@ export function createWorld(element, initialConfig, options={}) {
   // Topper tip, the gift pile's lowest front edge, and its left and right sides
   // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
   // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
-  const fitPoints=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  // 鎏金星河 has no gift pile: its wider galaxy disc and ringed topper set the outline (galaxy.js).
+  const CLASSIC_FIT=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  const GALAXY_FIT=GALAXY_FIT_POINTS.map(p=>new T.Vector3(...p))
+  const fitStyle=next=>treeSettings(next,lite).style
+  let fitPoints=fitStyle(config)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
   const fitPoint=new T.Vector3()
   function measureFit(distance,w,h) {
     fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
@@ -388,7 +394,9 @@ export function createWorld(element, initialConfig, options={}) {
       ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
       : mouse
     const handBurst=current.present && (current.gesture==='pinch'||current.gesture==='open')
-    const burst=mouse.pinch || handBurst
+    // A hold (mouse/touch/hand) bursts while held; the 星光漂浮 button holds the same burst until switched back.
+    const held=mouse.pinch || handBurst
+    const burst=held || mode==='float'
     if(current.present && current.gesture==='open' && !mouse.pinch) {
       if(!handOpen) { handOpen=true; lastHandX=current.x }
       else {
@@ -405,9 +413,12 @@ export function createWorld(element, initialConfig, options={}) {
     spread=fit(spread,burst?1:0,burst?7.6:5.9,dt)
     if(burst && spread>.999)spread=1
     if(!burst && spread<.0007)spread=0
-    floating=fit(floating,mode==='float'?1:0,2.8,dt)
+    // Float-mode weight: follows spread's pace so the trunk dissolves and returns with the foliage.
+    floating=fit(floating,mode==='float'?1:0,mode==='float'?7.6:5.9,dt)
+    if(floating<.0007)floating=0
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
+    if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
+    field.group.visible=config.theme!=='galaxy-dream'
     const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
@@ -417,8 +428,8 @@ export function createWorld(element, initialConfig, options={}) {
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
-    const next=burst?'burst':hovered?'hover':'idle'
-    if(next!==status){status=next;onStatus(next);surface.style.cursor=burst?'grabbing':hovered?'pointer':'grab'}
+    const next=held?'burst':hovered?'hover':'idle'
+    if(next!==status){status=next;onStatus(next);surface.style.cursor=held?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
     else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
   }
@@ -440,6 +451,10 @@ export function createWorld(element, initialConfig, options={}) {
     const previous=config
     config=next
     tree.update(treeSettings(next,lite))
+    if(fitStyle(next)!==fitStyle(previous)) {
+      fitPoints=fitStyle(next)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
+      resize()
+    }
     sky.update(next)
     tintLights(next)
     scene.fog.color.set(next.terrain.fog.color)

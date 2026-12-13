@@ -2,6 +2,7 @@ import * as T from 'three'
 import { random } from './random'
 import { stardustShares } from '@tree/config/stardust'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { makeGalaxy } from './galaxy'
 
 const TAU = Math.PI * 2
 const startY = -5.5
@@ -138,7 +139,6 @@ function needleGeometry(lite, variant='spruce') {
 const pointVertex=`
   uniform float time;
   uniform float spread;
-  uniform float floating;
   uniform float burstRadius;
   uniform float burstCore;
   uniform vec3 burstCenter;
@@ -162,7 +162,7 @@ const pointVertex=`
     vec3 heading=reach>0.?sphere.xyz/reach:vec3(0.);
     float sphereRadius=reach<=1.?reach*burstCore:mix(burstCore,burstRadius,reach-1.);
     vec3 target=mix(position+drift,burstCenter+heading*sphereRadius,sphere.w);
-    float expansion=mix(floating*.76,1.,spread);
+    float expansion=spread;
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
     float particleT=clamp(assemble/.72,0.,1.);
@@ -211,7 +211,7 @@ export function makePoints(rows, garland=false) {
   for(const [name,size] of [['position',3],['drift',3],['sphere',4],['color',3],['seed',1],['size',1],['kind',1]]) {
     geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]??Array(size).fill(0)),size))
   }
-  const uniforms={ time:{value:0}, spread:{value:0}, floating:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
+  const uniforms={ time:{value:0}, spread:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
     burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
@@ -532,6 +532,8 @@ function decorations(lite) {
 }
 
 // TreeConfig.tree.rotate.speed 0..1 → rad/s, 0.03 (about 3.5 min a turn) to 0.48 (13 s); 0.5 is upstream's 0.12.
+// Settings that rebuild the stardust (and the galaxy tree, which is stardust too).
+const STARDUST_KEYS=['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix']
 const spinRate=speed=>.03*Math.pow(2,speed*4)
 
 export function makeTree(lite, config) {
@@ -543,7 +545,9 @@ export function makeTree(lite, config) {
   const dissolve={value:0}, introDissolve={value:0}
   dissolveDuringBurst(needleMaterial,dissolve)
   dissolveDuringBurst(branchWood,dissolve)
-  dissolveDuringBurst(wood,introDissolve)
+  // The trunk has its own dissolve: it fades with the intro, and in 星光漂浮 (floating) with the foliage.
+  const trunkDissolve={value:0}
+  dissolveDuringBurst(wood,trunkDissolve)
   const foliage=new T.Group()
   const branchMesh=new T.Mesh(branch.branches,branchWood), needleMesh=new T.Mesh(branch.needles,needleMaterial)
   foliage.add(branchMesh,needleMesh)
@@ -554,9 +558,19 @@ export function makeTree(lite, config) {
   let topper=star(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
-  let particles, previous
+  let particles, previous, galaxy=null
+  const galaxyStyle=()=>previous?.style==='galaxy'
   function update(settings) {
-    if(!previous || ['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix'].some(key=>previous[key]!==settings[key])) {
+    if(settings.style==='galaxy') {
+      if(!galaxy || ['style',...STARDUST_KEYS].some(key=>previous[key]!==settings[key])) {
+        if(galaxy){tree.remove(galaxy.group);galaxy.dispose()}
+        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height})
+        tree.add(galaxy.group)
+      }
+    } else if(galaxy) {
+      tree.remove(galaxy.group);galaxy.dispose();galaxy=null
+    }
+    if(!previous || STARDUST_KEYS.some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
       tree.add(particles)
@@ -583,18 +597,23 @@ export function makeTree(lite, config) {
     root:tree, update,
     frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
-      if(!reduce && floating<.05 && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
+      if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
+      // 鎏金星河: the galaxy tree (galaxy.js) replaces the needles, ornaments and stardust.
+      if(galaxyStyle() && galaxy) {
+        body.visible=false
+        particles.visible=false
+        galaxy.frame({time,dt,spread,burstRadius,burstCore,audio,pixels,reduce,assemble})
+        return
+      }
+      particles.visible=true
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)
       const ornamentIn=T.MathUtils.smoothstep(assemble,0,.16)
-      body.visible=floating<.98
-      const size=Math.max(.001,1-floating)
-      body.scale.setScalar(size)
-      body.position.y=(1-size)*-.45
       introDissolve.value=1-bodyReveal
       dissolve.value=Math.max(T.MathUtils.smoothstep(spread,.04,.61),1-bodyReveal)
-      trunk.visible=introDissolve.value<1
+      trunkDissolve.value=Math.max(T.MathUtils.smoothstep(floating,.04,.61),1-bodyReveal)
+      trunk.visible=trunkDissolve.value<1
       bulbs.group.visible=introDissolve.value<1
       foliage.visible=dissolve.value<1
       const crownWidth=1+.21*dissolve.value
@@ -603,7 +622,7 @@ export function makeTree(lite, config) {
       jewelry.boxes.visible=ornamentIn>.01
       jewelry.baubles.scale.setScalar(Math.max(.001,ornamentIn))
       jewelry.boxes.scale.setScalar(Math.max(.001,ornamentIn))
-      if(body.visible)jewelry.frame(spread,burstCore,vortex)
+      jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
       topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
       topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
@@ -614,7 +633,7 @@ export function makeTree(lite, config) {
         u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=assemble
       }
       const u=particles.material.uniforms
-      u.spread.value=spread;u.floating.value=floating;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
+      u.spread.value=spread;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
     },
   }
 }

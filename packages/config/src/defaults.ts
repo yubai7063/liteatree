@@ -56,6 +56,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
   },
   // Snow 0.5 is the version 1 maximum (2000 flakes); above it the count climbs to 5× that (renderer scene.js).
   weather: { snow: 0.35 },
+  // lite: every visitor gets the lite renderer path. Otherwise only ?lite turns it on (viewer main.jsx).
   effects: { bloom: 0.31, lite: false },
   text: {
     pageTitle: 'Merry Christmas',

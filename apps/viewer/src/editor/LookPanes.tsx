@@ -8,6 +8,7 @@ import auroraPeaks from '@tree/ui/assets/tree-desktop.webp'
 import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
+import galaxyDream from '@tree/ui/assets/theme-galaxy-dream.jpg'
 import { Dialog, Seg, Switch } from '../ui/kit'
 import { accents, bellColors, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
 
@@ -15,7 +16,7 @@ type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
 
 const THEME_IMAGES: Record<ThemeId, string> = {
-  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle,
+  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle, 'galaxy-dream': galaxyDream,
 }
 
 export function ThemePane({ config, edit }: PaneProps) {
