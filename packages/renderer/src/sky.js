@@ -162,10 +162,11 @@ export function makeSky(lite, config) {
   scene.add(terrain)
   let width=0, height=0, painted=''
   function paint(next) {
-    const key=JSON.stringify([next.terrain.type,next.terrain.palette,width,height])
+    const key=JSON.stringify([next.terrain.type,next.terrain.palette,next.theme,width,height])
     if(!width || key===painted)return
     painted=key
-    drawTerrain(texture.image, width, height, lite, next.terrain)
+    // Galaxy theme with no terrain is deep space: no snowfield either, the galaxy disc is the ground (galaxy.js).
+    drawTerrain(texture.image, width, height, lite, next.terrain, next.theme==='galaxy-dream' && next.terrain.type==='none')
     texture.needsUpdate = true
   }
   function update(next) {

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { random } from './random'
 import { stardustShares } from '@tree/config/stardust'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { makeGalaxy } from './galaxy'
 
 const TAU = Math.PI * 2
 const startY = -5.5
@@ -532,6 +533,8 @@ function decorations(lite) {
 }
 
 // TreeConfig.tree.rotate.speed 0..1 → rad/s, 0.03 (about 3.5 min a turn) to 0.48 (13 s); 0.5 is upstream's 0.12.
+// Settings that rebuild the stardust (and the galaxy tree, which is stardust too).
+const STARDUST_KEYS=['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix']
 const spinRate=speed=>.03*Math.pow(2,speed*4)
 
 export function makeTree(lite, config) {
@@ -554,9 +557,19 @@ export function makeTree(lite, config) {
   let topper=star(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
-  let particles, previous
+  let particles, previous, galaxy=null
+  const galaxyStyle=()=>previous?.style==='galaxy'
   function update(settings) {
-    if(!previous || ['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix'].some(key=>previous[key]!==settings[key])) {
+    if(settings.style==='galaxy') {
+      if(!galaxy || ['style',...STARDUST_KEYS].some(key=>previous[key]!==settings[key])) {
+        if(galaxy){tree.remove(galaxy.group);galaxy.dispose()}
+        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height})
+        tree.add(galaxy.group)
+      }
+    } else if(galaxy) {
+      tree.remove(galaxy.group);galaxy.dispose();galaxy=null
+    }
+    if(!previous || STARDUST_KEYS.some(key=>previous[key]!==settings[key])) {
       if(particles) {tree.remove(particles);particles.geometry.dispose();particles.material.dispose()}
       particles=makePoints(particleRows(settings.particles,settings))
       tree.add(particles)
@@ -584,6 +597,14 @@ export function makeTree(lite, config) {
     frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && floating<.05 && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
+      // 鎏金星河: the galaxy tree (galaxy.js) replaces the needles, ornaments and stardust.
+      if(galaxyStyle() && galaxy) {
+        body.visible=false
+        particles.visible=false
+        galaxy.frame({time,dt,spread,burstRadius,burstCore,floating,audio,pixels,reduce,assemble})
+        return
+      }
+      particles.visible=true
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)

@@ -24,6 +24,20 @@ describe('TreeConfig', () => {
     expect(config.sky.glow.enabled).toBe(true)
   })
 
+  it('stored data without effects.lite resolves with lite off and keeps its bloom', () => {
+    const config = resolveConfig({ version: 2, theme: 'starry-night', effects: { bloom: 0.8 } })
+    expect(config.effects).toEqual({ bloom: 0.8, lite: false })
+    expect(resolveConfig({ version: 1, effects: { bloom: 0.2 } }).effects).toEqual({ bloom: 0.2, lite: false })
+  })
+
+  it('galaxy-dream is a moonless starfield with no terrain', () => {
+    const config = resolveConfig({ theme: 'galaxy-dream' })
+    expect(config.sky.moon.enabled).toBe(false)
+    expect(config.sky.milkyWay.enabled).toBe(true)
+    expect(config.terrain.type).toBe('none')
+    expect(config.tree.rotate).toEqual({ enabled: true, speed: 0.4 })
+  })
+
   it('empty overrides give the defaults', () => {
     expect(resolveConfig()).toEqual(DEFAULT_CONFIG)
   })

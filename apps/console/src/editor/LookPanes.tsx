@@ -8,6 +8,7 @@ import auroraPeaks from '@tree/ui/assets/tree-desktop.webp'
 import starryNight from '@tree/ui/assets/theme-starry-night.webp'
 import twilightTown from '@tree/ui/assets/theme-twilight-town.webp'
 import goldenCandle from '@tree/ui/assets/theme-golden-candle.webp'
+import galaxyDream from '@tree/ui/assets/theme-galaxy-dream.jpg'
 import { Dialog, Seg, Switch } from '../ui/kit'
 import { accents, bellColors, boxColors, primaries, same, skyLayerColors, starColors, type Swatch } from './palettes'
 
@@ -15,7 +16,7 @@ type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 interface PaneProps { config: TreeConfig; edit: Edit }
 
 const THEME_IMAGES: Record<ThemeId, string> = {
-  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle,
+  'aurora-peaks': auroraPeaks, 'starry-night': starryNight, 'twilight-town': twilightTown, 'golden-candle': goldenCandle, 'galaxy-dream': galaxyDream,
 }
 
 export function ThemePane({ config, edit }: PaneProps) {
@@ -166,8 +167,14 @@ export function ScenePane({ config, edit }: PaneProps) {
       <h4>天气与光效</h4>
       <Range label="雪量" value={weather.snow} min={0} max={1} step={0.05} display={weather.snow === 0 ? '不下雪' : level(weather.snow, ['小', '中', '大', '暴雪'])}
         onChange={snow => edit(c => ({ ...c, weather: { snow } }))} />
-      <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} display={effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
-        onChange={bloom => edit(c => ({ ...c, effects: { bloom } }))} />
+      <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} disabled={effects.lite}
+        display={effects.lite ? '轻量模式下关闭' : effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
+        onChange={bloom => edit(c => ({ ...c, effects: { ...c.effects, bloom } }))} />
+    </section>
+    <section className="grp">
+      <h4>性能</h4>
+      <Layer title="轻量模式" hint="所有访客都用轻量画面：星尘、礼盒彩球和雪花减少，关闭辉光，老旧手机也能流畅查看。关闭时只有配置较低的设备会自动切到轻量画面。"
+        on={effects.lite} onToggle={lite => edit(c => ({ ...c, effects: { ...c.effects, lite } }))} />
     </section>
   </>
 }

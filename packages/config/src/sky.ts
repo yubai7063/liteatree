@@ -60,6 +60,7 @@ export const THEME_SKY: Record<ThemeId, SkyPresetId> = {
   'starry-night': 'starfield',
   'twilight-town': 'gradient',
   'golden-candle': 'gradient',
+  'galaxy-dream': 'starfield',
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>

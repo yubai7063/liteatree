@@ -12,7 +12,7 @@ export const COUNTER_MODES = ['countdown', 'elapsed'] as const
 /** days: 520 天 · years: 1 年 155 天 · clock: 天 时 分 秒 */
 export const ELAPSED_UNITS = ['days', 'years', 'clock'] as const
 
-export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle'] as const
+export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle', 'galaxy-dream'] as const
 /** Sky presets: each fills the layer switches and sliders below (see sky.ts). Version 1 stored one of these as `sky.type`. */
 export const SKY_PRESETS = ['aurora', 'starfield', 'gradient'] as const
 export const TERRAIN_TYPES = ['mountains', 'forest', 'town', 'none'] as const
@@ -84,7 +84,8 @@ export const TreeConfigSchema = z.object({
     garlandAccent: z.object({ enabled: z.boolean(), share: unit }),
   }),
   weather: z.object({ snow: unit }),
-  effects: z.object({ bloom: unit }),
+  // lite forces the renderer's lite path for every visitor (fewer particles, no bloom, capped snow).
+  effects: z.object({ bloom: unit, lite: z.boolean() }),
   text: z.object({
     pageTitle: text(40),
     name: text(24),

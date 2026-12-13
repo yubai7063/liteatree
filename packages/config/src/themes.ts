@@ -70,6 +70,34 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     weather: { snow: 0.15 },
     effects: { bloom: 0.45 },
   },
+
+  // Deep space: a tree woven from swirling light strands over a blue-and-gold galaxy disc, with an orbit-ringed star
+  // on top. The renderer switches to its galaxy tree for this theme (galaxy.js); with terrain 'none' it also drops the
+  // snowfield. The sky is the starfield preset, moonless, its milky way in deep blues.
+  'galaxy-dream': {
+    sky: {
+      ...SKY_PRESET_LAYERS.starfield,
+      horizon: '#070b18', zenith: '#010207',
+      stars: { ...SKY_PRESET_LAYERS.starfield.stars, color: '#e8eeff' },
+      aurora: { ...SKY_PRESET_LAYERS.starfield.aurora, colors: ['#0b4f9a', '#4fb4ff', '#2a1f8a'] },
+      milkyWay: { ...SKY_PRESET_LAYERS.starfield.milkyWay, colors: ['#141c3a', '#2a3a6a', '#1c1640'] },
+      glow: { ...SKY_PRESET_LAYERS.starfield.glow, colors: ['#1f3a6a', '#3a5a9a', '#2a2050'] },
+      moon: { enabled: false },
+    },
+    terrain: {
+      type: 'none',
+      palette: ['#05070f', '#05070f', '#04060d', '#151b2c', '#05070f', '#04060c', '#010204', '#ffd48c'],
+      fog: { color: '#03050b', near: 40, far: 90 },
+    },
+    // Silver strands with gold sparkles; a slower spin suits the turning galaxy disc.
+    tree: {
+      primary: '#eef2ff', accent: '#ffd27a', needles: 'frost', particles: 9000, topper: 'star',
+      primaryBrightness: 0.2, colorMix: 0.6, accentBrightness: 0.5, rotate: { enabled: true, speed: 0.4 }, burstSize: 0.5,
+    },
+    decor: { boxColors: ['#2c4377', '#dfe6f0'], bellColor: '#c8d6e8', garland: 'ice' },
+    weather: { snow: 0.1 },
+    effects: { bloom: 0.55 },
+  },
 }
 
 export const THEME_LABELS: Record<ThemeId, string> = {
@@ -77,4 +105,5 @@ export const THEME_LABELS: Record<ThemeId, string> = {
   'starry-night': '星空静夜',
   'twilight-town': '暮色小镇',
   'golden-candle': '暖金烛光',
+  'galaxy-dream': '鎏金星河',
 }
