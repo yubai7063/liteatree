@@ -193,6 +193,8 @@ export function TreePane({ config, edit }: PaneProps) {
   return <>
     <h3>树与装饰</h3>
     <p className="lede">改动会立刻出现在预览里。</p>
+    {/* The galaxy tree (renderer galaxy.js) replaces the needles, topper, gift boxes, baubles and garland. */}
+    {config.theme === 'galaxy-dream' && <p className="hint">鎏金星河主题下，针叶、树顶、礼盒与彩球和灯串不会显示。</p>}
     <section className="grp">
       <h4>树</h4>
       <div className="colorset">

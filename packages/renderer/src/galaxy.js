@@ -53,6 +53,12 @@ function ringPoints(rows) {
   return points
 }
 
+// Portrait framing outline (scene.js portraitFit), in tree space: the orbit rings' top (topper at startY+height+.55
+// = 8.15, rings up to 1.15 across plus the core's glow), the disc rim's lowest front edge and its left and right
+// sides (rim radius 7.2 ± 1.1 on y = startY-.42; the disc turns, so its z squash of .92 does not hold).
+// The loose dust beyond the rim may fall off screen.
+export const GALAXY_FIT_POINTS = [[0, 9.5, 0], [0, -6.1, 8.1], [-8.1, -6.1, 0], [8.1, -6.1, 0]]
+
 const tint = (hex, gain) => new T.Color(hex).multiplyScalar(gain).toArray()
 
 /**
