@@ -96,9 +96,12 @@ export function createHandTracker() {
       if (enoughFrames && now - candidateSince >= confirmation[next]) gesture = next
     }
 
-    const x = Math.min(1, Math.max(0, 1 - marks[8].x))
-    const y = Math.min(1, Math.max(0, marks[8].y))
-    const smoothing = current.present && current.gesture !== 'fist' ? .38 : 1
+    // 握拳时食指指尖卷在掌心易抖动，改用稳定的掌心（中指根部）追踪水平旋转
+    const anchor = gesture === 'fist' ? marks[9] : marks[8]
+    const x = Math.min(1, Math.max(0, 1 - anchor.x))
+    const y = Math.min(1, Math.max(0, anchor.y))
+    const sameAnchor = current.present && (current.gesture === 'fist') === (gesture === 'fist')
+    const smoothing = sameAnchor ? .38 : 1
     current = {
       x: current.x + (x - current.x) * smoothing,
       y: current.y + (y - current.y) * smoothing,

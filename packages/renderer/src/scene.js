@@ -371,7 +371,7 @@ export function createWorld(element, initialConfig, options={}) {
     openingEnded=true
     onOpeningEnd()
   }
-  let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
+  let handSpinGesture=null, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
   const NO_INPUT={x:0,y:0,active:false,pinch:false} // the photos ignore the pointer until the opening is over
   let activePointer=null
@@ -520,15 +520,18 @@ export function createWorld(element, initialConfig, options={}) {
     // While the opening runs it owns the burst: holds and the 星光漂浮 button wait until it ends.
     const held=!opening && (mouse.pinch || handBurst)
     const burst=held || (!opening && mode==='float')
-    if(current.present && current.gesture==='open' && !mouse.pinch) {
-      if(!handOpen) { handOpen=true; lastHandX=current.x }
+    const spinGesture=current.present && !mouse.pinch && (current.gesture==='open' || current.gesture==='fist')
+      ? current.gesture
+      : null
+    if(spinGesture) {
+      if(handSpinGesture!==spinGesture) { handSpinGesture=spinGesture; lastHandX=current.x }
       else {
         const dx=current.x-lastHandX
         lastHandX=current.x
         handSpinTarget+=dx*Math.PI*2.5
       }
     } else {
-      handOpen=false
+      handSpinGesture=null
     }
     const nextSpin=fit(handSpinCurrent,handSpinTarget,10,dt)
     tree.root.rotation.y+=nextSpin-handSpinCurrent

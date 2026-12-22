@@ -441,6 +441,7 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
       const nearAnchor = anchor.distanceTo(pointer) < .2
       if (!nearAnchor || holdClock - lastHitAt > .18) hovered = null
     }
+    if (input.hand && input.pinch && tapped) tapped = null
     if (input.pinch && !grabbed) {
       const pick = hovered || (input.hand ? nearestCard(camera, input.x, input.y) : null)
       if (pick) {

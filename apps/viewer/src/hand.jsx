@@ -24,22 +24,33 @@ function loadHands() {
   return handsScript
 }
 
-export function HandController({ currentHand, onStatus }) {
+export function HandController({ currentHand, onStatus, onPinch }) {
   const videoRef=useRef(null), canvasRef=useRef(null), ring=useRef(null)
+  const onPinchRef=useRef(onPinch)
+  onPinchRef.current=onPinch
   const [expanded,setExpanded]=useState(true)
   const [status,setStatus]=useState('loading')
   useEffect(()=>{
     let stream, engine, interval, cancelled=false, sending=false, lastTime=-1
+    let lastGesture='idle', suppressPinch=false
     const trackHand=createHandTracker()
     const video=videoRef.current, canvas=canvasRef.current, context=canvas.getContext('2d')
     const updateStatus=value=>{if(!cancelled){setStatus(value);onStatus(value)}}
     function publish(value) {
-      currentHand.current=value
+      let out=value
+      if(value.gesture!=='pinch') {
+        suppressPinch=false
+      } else if(lastGesture!=='pinch' && onPinchRef.current?.()) {
+        suppressPinch=true
+      }
+      lastGesture=value.gesture
+      if(suppressPinch) out={...value, gesture:'hover'}
+      currentHand.current=out
       if(ring.current){
-        ring.current.style.display=value.present && value.gesture!=='fist'?'block':'none'
-        ring.current.style.left=value.x*100+'%'
-        ring.current.style.top=value.y*100+'%'
-        ring.current.dataset.pinch=value.gesture==='pinch'?'true':'false'
+        ring.current.style.display=out.present && out.gesture!=='fist'?'block':'none'
+        ring.current.style.left=out.x*100+'%'
+        ring.current.style.top=out.y*100+'%'
+        ring.current.dataset.pinch=out.gesture==='pinch'?'true':'false'
       }
     }
     function stopStream() {

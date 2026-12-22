@@ -226,7 +226,7 @@ function Help({ canEdit }) {
       <p><Mouse size={19} /><span><strong>鼠标与触控</strong>拖动屏幕可环绕欣赏圣诞树，滚轮或双指缩放视野，长按画面可让光粒子绽放。</span></p>
       <p><Images size={19} /><span><strong>回忆相册</strong>点击树上的任意照片可放大查看，在「回忆相册」中可以直接上传新照片挂到树上。</span></p>
       {canEdit && <p><SlidersHorizontal size={19} /><span><strong>实时装扮</strong>点击底部「装扮」按钮可随时调整主题、天空、星尘、文字、照片与背景音乐，改动会实时生效并自动保存。</span></p>}
-      <p><Hand size={19} /><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光，张开手掌左右移动可旋转光粒子。</span></p>
+      <p><Hand size={19} /><span><strong>手势控制</strong>开启摄像头后，用食指移动光标，张开手掌或捏合绽放星光，张开手掌或握拳左右移动可旋转圣诞树，查看照片时捏合可关闭。</span></p>
     </div>
   )
 }
@@ -432,6 +432,14 @@ function App({ initialBoot }) {
     }
   }, [])
 
+  const photoOpenRef = useRef(false)
+  photoOpenRef.current = photoIndex !== null
+  const handleHandPinch = useCallback(() => {
+    if (!photoOpenRef.current) return false
+    setPhotoIndex(null)
+    return true
+  }, [])
+
   function toggleHand() {
     setCameraStatus(tracking ? 'off' : 'loading')
     setTracking(!tracking)
@@ -512,7 +520,7 @@ function App({ initialBoot }) {
           </footer>
           {tracking && (
             <Suspense fallback={null}>
-              <HandController currentHand={hand} onStatus={setCameraStatus} />
+              <HandController currentHand={hand} onStatus={setCameraStatus} onPinch={handleHandPinch} />
             </Suspense>
           )}
           {error && (
