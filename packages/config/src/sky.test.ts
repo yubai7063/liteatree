@@ -30,7 +30,7 @@ describe('sky presets', () => {
 describe('upgradeConfig', () => {
   it('maps a version 1 sky type onto its preset, colours in their roles', () => {
     const config = resolveConfig(V1)
-    expect(config.version).toBe(2)
+    expect(config.version).toBe(3)
     expect(matchSkyPreset({ ...config.sky, stars: { ...config.sky.stars, density: 0.32 } })).toBe('gradient')
     expect(config.sky.horizon).toBe('#2a1a10')
     expect(config.sky.zenith).toBe('#080503')
@@ -65,6 +65,18 @@ describe('upgradeConfig', () => {
 
   it('gives version 1 aurora the upstream tilt', () => {
     expect(resolveConfig(V1).sky.aurora.tilt).toBe(0.35)
+  })
+
+  it('keeps the look of 鎏金星河 trees saved before its decorations worked', () => {
+    const saved = resolveConfig({ theme: 'galaxy-dream', tree: { primary: '#ffb3d1', needles: 'frost', topper: 'star', particles: 7000 }, decor: { boxes: 220, bells: 220, garland: 'ice' } })
+    const config = resolveConfig({ ...saved, version: 2 })
+    expect(config.tree).toMatchObject({ primary: '#ffb3d1', needles: 'none', topper: 'orbit', strands: 7000 })
+    expect(config.decor).toMatchObject({ boxes: 0, bells: 0, garland: 'none' })
+    // Once upgraded, choices stick.
+    expect(resolveConfig(saved)).toEqual(saved)
+    // Other themes only change version.
+    const classic = resolveConfig({ theme: 'starry-night' })
+    expect(resolveConfig({ ...classic, version: 2 })).toEqual(classic)
   })
 
   it('leaves current data alone', () => {

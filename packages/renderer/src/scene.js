@@ -22,6 +22,8 @@ export function treeSettings(config, lite) {
   const { tree, decor }=config
   return {
     particles:lite?Math.round(tree.particles/4):tree.particles,
+    // Strands follow the same budget; touch devices stop at 24000 (as snowCount caps the snow).
+    strands:lite?Math.round(tree.strands/4):touch?Math.min(24000,tree.strands):tree.strands,
     boxes:lite?Math.round(decor.boxes*80/220):decor.boxes,
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
@@ -202,7 +204,7 @@ export function createWorld(element, initialConfig, options={}) {
   // Topper tip, the gift pile's lowest front edge, and its left and right sides
   // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
   // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
-  // 鎏金星河 has no gift pile: its wider galaxy disc and ringed topper set the outline (galaxy.js).
+  // 鎏金星河's galaxy disc is wider than the gift pile, so the disc and the orbit topper set its outline (galaxy.js).
   const CLASSIC_FIT=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
   const GALAXY_FIT=GALAXY_FIT_POINTS.map(p=>new T.Vector3(...p))
   const fitStyle=next=>treeSettings(next,lite).style
@@ -281,9 +283,8 @@ export function createWorld(element, initialConfig, options={}) {
   // Opening assembly (0 → 1 over 4.2 s). Skipped with reduced motion, in the console preview and when tree.assemble is off;
   // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
   const skipAssemble=reduce || options.mode==='preview' || !config.tree.assemble
-  // The classic themes open with the topper sketch → 星光漂浮 → tree sequence (opening.js) instead; 鎏金星河
-  // keeps the vortex. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
-  let openingTime=!skipAssemble && options.opening!==false && fitStyle(config)!=='galaxy'?0:null
+  // Pages open with the topper sketch → 星光漂浮 → tree sequence (opening.js) instead. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
+  let openingTime=!skipAssemble && options.opening!==false?0:null
   let assemble=skipAssemble || openingTime!==null?1:0
   let openingEnded=false, openingFrozen=false
   function endOpening() {
@@ -448,7 +449,7 @@ export function createWorld(element, initialConfig, options={}) {
     floating=fit(floating,mode==='float'?1:0,mode==='float'?7.6:5.9,dt)
     if(floating<.0007)floating=0
     level=fit(level,audio.current,6,dt)
-    if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
+    if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
     field.group.visible=config.theme!=='galaxy-dream'
     const reveal=opening?opening.reveal:1
     worldPass.veil.material.uniforms.opacity.value=1-reveal

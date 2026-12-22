@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { THEMES, resolveConfig } from '@tree/config'
 import { makeTree } from './tree'
 import { treeSettings } from './scene'
+import { openingAt } from './opening'
 
-const settings = theme => treeSettings(resolveConfig({ version: 2, theme }), true)
+const settings = (theme, overrides) => treeSettings(resolveConfig({ theme, ...overrides }), true)
 // One settled frame: intro done, no burst; floating is 星光漂浮, spread the hold-to-bloom burst.
 const frame = (tree, { spread = 0, floating = 0 } = {}) =>
   tree.frame({ time: 1, dt: 1 / 60, spread, floating, audio: 0, pixels: 1, reduce: true, assemble: 1 })
@@ -40,12 +41,10 @@ describe('makeTree theme switching', () => {
         tree.update(settings(theme))
         frame(tree)
         const solid = meshes(tree.root)
-        if (theme === 'galaxy-dream') {
-          // The galaxy replaces the needles and ornaments: none of the classic meshes render.
-          expect(solid.every(mesh => !shown(mesh, tree.root))).toBe(true)
-        } else {
-          expect(solid.every(mesh => shown(mesh, tree.root))).toBe(true)
-        }
+        // 鎏金星河 starts without needles and garland; its orbit topper shows.
+        const visible = solid.filter(mesh => shown(mesh, tree.root)).length
+        if (theme === 'galaxy-dream') expect(visible).toBeLessThan(solid.length)
+        else expect(visible).toBe(solid.length)
       }
     }
   })
@@ -59,5 +58,72 @@ describe('makeTree theme switching', () => {
     expect(shown(trunk, tree.root)).toBe(false)
     frame(tree)
     expect(meshes(tree.root).every(mesh => shown(mesh, tree.root))).toBe(true)
+  })
+})
+
+describe('decorations in every theme', () => {
+  const part = (tree, i) => tree.root.children[0].children[i] // body: trunk, foliage, garland, topper, baubles, boxes
+  const on = { tree: { needles: 'emerald', topper: 'heart' }, decor: { garland: 'candy', boxes: 60, bells: 60 } }
+  const off = { tree: { needles: 'none', topper: 'orbit' }, decor: { garland: 'none', boxes: 0, bells: 0 } }
+
+  it.each(THEMES)('%s shows and hides needles, garland, boxes and baubles', theme => {
+    const tree = makeTree(true, settings(theme, on))
+    const state = () => {
+      const body = tree.root.children[0]
+      const find = test => { let hit; body.traverse(node => { if (!hit && test(node)) hit = node }); return hit }
+      return {
+        trunk: shown(part(tree, 0), tree.root), needles: shown(part(tree, 1), tree.root), garland: shown(part(tree, 2), tree.root),
+        ornaments: find(node => node.isInstancedMesh).count > 0,
+        orbit: Boolean(find(node => node.geometry?.type === 'TorusGeometry' && !node.isInstancedMesh)),
+      }
+    }
+    for (let round = 0; round < 2; round++) {
+      tree.update(settings(theme, on)); frame(tree)
+      expect(state()).toEqual({ trunk: true, needles: true, garland: true, ornaments: true, orbit: false })
+      tree.update(settings(theme, off)); frame(tree)
+      expect(state()).toEqual({ trunk: false, needles: false, garland: false, ornaments: false, orbit: true })
+    }
+  })
+
+  it.each(THEMES)('%s plays the opening on its visible stardust and settles afterwards', theme => {
+    const tree = makeTree(true, settings(theme))
+    const dust = () => {
+      const found = []
+      tree.root.traverse(node => { if (node.isPoints && node.geometry.getAttribute('sphere')?.getW(0) === 1 && shown(node, tree.root)) found.push(node.material.uniforms) })
+      return found
+    }
+    const play = opening => tree.frame({ time: 1, dt: 1 / 60, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1, opening })
+    play(openingAt(6))
+    expect(dust().length).toBeGreaterThan(0)
+    for (const u of dust()) { expect(u.gather.value).toBeLessThan(1); expect(u.spread.value).toBe(1) }
+    play(null)
+    for (const u of dust()) expect([u.gather.value, u.settle.value, u.spread.value]).toEqual([1, -1, 0])
+  })
+
+  it('auto-rotation off also stops the galaxy disc', () => {
+    const still = { tree: { rotate: { enabled: false, speed: 0.4 } } }
+    const tree = makeTree(true, settings('galaxy-dream', still))
+    const turn = () => { let sum = 0; tree.root.traverse(node => { if (node.type === 'Group' && !tree.root.children[0].getObjectById(node.id)) sum += node.rotation.y }); return sum }
+    const step = () => tree.frame({ time: 1, dt: 1, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1 })
+    step()
+    expect(turn()).toBe(0)
+    tree.update(settings('galaxy-dream'))
+    step()
+    expect(turn()).not.toBe(0)
+  })
+})
+
+describe('鎏金星河 strands', () => {
+  const strandUniforms = tree => tree.root.children.find(child => child.isGroup && child !== tree.root.children[0]).children[0]
+  it('sets the body density, and dims a dense body only while it bursts', () => {
+    const tree = makeTree(true, treeSettings(resolveConfig({ theme: 'galaxy-dream', tree: { strands: 9000 } }), false))
+    const sparse = strandUniforms(tree).geometry.getAttribute('position').count
+    tree.update(treeSettings(resolveConfig({ theme: 'galaxy-dream', tree: { strands: 40000 } }), false))
+    const points = strandUniforms(tree)
+    expect(points.geometry.getAttribute('position').count - sparse).toBeGreaterThan(30000)
+    frame(tree)
+    expect(points.material.uniforms.fade.value).toBe(1)
+    frame(tree, { spread: 1 })
+    expect(points.material.uniforms.fade.value).toBeCloseTo(0.25)
   })
 })

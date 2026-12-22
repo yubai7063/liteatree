@@ -2,72 +2,28 @@ import * as T from 'three'
 import { random } from './random'
 import { stardustShares } from '@tree/config/stardust'
 
-// 鎏金星河 (theme 'galaxy-dream'): a tree woven from swirling light strands,
-// an orbit-ringed star on top, a blue-and-gold galaxy disc underneath, and an
-// opening where three particle rings orbit a core before the tree swirls in.
-// Everything except the topper rings is points, so the tree joins the shared
-// vortex intro and burst animations of makePoints (tree.js). Colours follow the stardust settings:
-// the strands are the primary, the tip sparkles split by the coloured-stardust shares (stardustShares).
+// 鎏金星河 (theme 'galaxy-dream'): the stardust drawn as a tree of swirling light strands, over a blue-and-gold
+// galaxy disc. Only the stardust differs from the other themes: needles, garland, ornaments and topper (its orbit
+// rings are TOPPERS.orbit) come from tree.js, which also animates `dust` exactly like the classic stardust.
+// Colours follow the stardust settings: the strands are the primary, the tip sparkles split by the
+// coloured-stardust shares (stardustShares).
 
 const TAU = Math.PI * 2
+const BURST_POINTS = 10000
 
-// Plain glowing points for the opening rings: no burst/vortex, just a fade.
-const ringVertex = `
-  uniform float time; uniform float pixels; uniform float fade;
-  attribute float seed; attribute float size; attribute vec3 color;
-  varying vec3 vColor; varying float vAlpha;
-  void main(){
-    vec4 mv=modelViewMatrix*vec4(position,1.);
-    float twinkle=.7+.3*sin(time*3.+seed*40.);
-    vColor=color*twinkle;
-    vAlpha=fade;
-    gl_PointSize=clamp(size*pixels*35./max(1.,-mv.z),1.,48.);
-    gl_Position=projectionMatrix*mv;
-  }
-`
-const ringFragment = `
-  varying vec3 vColor; varying float vAlpha;
-  void main(){
-    vec2 p=gl_PointCoord*2.-1.;
-    float r=length(p);
-    float glow=exp(-r*r*10.)*(1.-smoothstep(.6,1.,r))+exp(-r*r*40.)*.8;
-    float a=glow*vAlpha;
-    if(a<.01)discard;
-    gl_FragColor=vec4(vColor*(1.+exp(-r*r*40.)),a);
-    #include <colorspace_fragment>
-  }
-`
-function ringPoints(rows) {
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.Float32BufferAttribute(rows.flatMap(r => r.position), 3))
-  geometry.setAttribute('color', new T.Float32BufferAttribute(rows.flatMap(r => r.color), 3))
-  geometry.setAttribute('seed', new T.Float32BufferAttribute(rows.map(r => r.seed), 1))
-  geometry.setAttribute('size', new T.Float32BufferAttribute(rows.map(r => r.size), 1))
-  const material = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 }, pixels: { value: 1 }, fade: { value: 1 } },
-    vertexShader: ringVertex, fragmentShader: ringFragment,
-    transparent: true, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false,
-  })
-  const points = new T.Points(geometry, material)
-  points.frustumCulled = false
-  return points
-}
-
-// Portrait framing outline (scene.js portraitFit), in tree space: the orbit rings' top (topper at startY+height+.55
-// = 8.15, rings up to 1.15 across plus the core's glow), the disc rim's lowest front edge and its left and right
+// Portrait framing outline (scene.js portraitFit), in tree space: the orbit rings' top (topper at startY+height+.57
+// = 8.17, rings up to 1.15 across plus the core's glow), the disc rim's lowest front edge and its left and right
 // sides (rim radius 7.2 ± 1.1 on y = startY-.42; the disc turns, so its z squash of .92 does not hold).
 // The loose dust beyond the rim may fall off screen.
 export const GALAXY_FIT_POINTS = [[0, 9.5, 0], [0, -6.1, 8.1], [-8.1, -6.1, 0], [8.1, -6.1, 0]]
 
-const tint = (hex, gain) => new T.Color(hex).multiplyScalar(gain).toArray()
-
 /**
- * helpers: { makePoints, introTarget, burstTarget, widthAt, startY, height, topperHeight } from tree.js
- * settings: tree.js settings (particles, primary, accent, primaryEnabled, primaryBrightness, accentEnabled,
+ * helpers: { makePoints, introTarget, burstTarget, widthAt, startY, height } from tree.js
+ * settings: tree.js settings (strands, primary, accent, primaryEnabled, primaryBrightness, accentEnabled,
  * accentBrightness, colorMix)
  */
 export function makeGalaxy(lite, settings, helpers) {
-  const { makePoints, introTarget, burstTarget, widthAt, startY, height, topperHeight } = helpers
+  const { makePoints, introTarget, burstTarget, widthAt, startY, height } = helpers
   const group = new T.Group()
   const rng = random(52817), burstRng = random(91733), sphereRng = random(30411)
   // With the primary stardust switched off the strands fall back to the warm white of the classic stardust.
@@ -84,7 +40,7 @@ export function makeGalaxy(lite, settings, helpers) {
   // --- Strand tree: stacked tiers, each a skirt of curved light strands ---
   const strands = []
   const tiers = lite ? 11 : 16
-  const total = Math.max(1200, settings.particles)
+  const total = settings.strands
   const tierWeights = Array.from({ length: tiers }, (_, j) => widthAt(j / (tiers - 1) * .93 + .03))
   const weightSum = tierWeights.reduce((a, b) => a + b, 0)
   for (let j = 0; j < tiers; j++) {
@@ -200,97 +156,17 @@ export function makeGalaxy(lite, settings, helpers) {
   discGroup.add(discPoints)
   group.add(discGroup)
 
-  // --- Topper: a bright star core inside three orbit rings ---
-  const topper = new T.Group()
-  const topperY = startY + height + .55
-  topper.position.y = topperY
-  const core = makePoints([
-    { position: [0, 0, 0], drift: [0, 0, 0], color: tint('#f4f8ff', 1.3), seed: .3, size: 120, kind: .85 },
-    { position: [0, 0, 0], drift: [0, 0, 0], color: tint('#9fc8ff', .5), seed: .7, size: 200, kind: 0 },
-  ])
-  topper.add(core)
-  const ringMaterial = new T.MeshBasicMaterial({ color: '#d6e6ff', transparent: true, opacity: .85, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false })
-  const rings = [[.95, .9, .2], [1.15, -.5, .9], [.8, .3, -1.1]].map(([radius, tiltX, tiltZ]) => {
-    const pivot = new T.Group()
-    pivot.rotation.set(tiltX, 0, tiltZ)
-    const mesh = new T.Mesh(new T.TorusGeometry(radius, .014, 6, 96), ringMaterial)
-    mesh.rotation.x = Math.PI / 2
-    pivot.add(mesh)
-    topper.add(pivot)
-    return pivot
-  })
-  const lamp = new T.PointLight('#cfe0ff', 10, 12, 2)
-  topper.add(lamp)
-  group.add(topper)
-
-  // --- Opening: three particle rings orbiting a glowing core ---
-  const intro = new T.Group()
-  intro.position.y = .9
-  const introRows = []
-  const introRings = [[5.4, .55, .25], [4.6, -.75, .7], [6.1, .2, -1.05]]
-  const ringNormal = new T.Vector3(), ringPoint = new T.Vector3(), tiltQ = new T.Quaternion(), euler = new T.Euler()
-  for (const [radius, tiltX, tiltZ] of introRings) {
-    tiltQ.setFromEuler(euler.set(tiltX, 0, tiltZ))
-    const n = lite ? 420 : 1100
-    for (let i = 0; i < n; i++) {
-      const a = i / n * TAU + rng() * .01
-      const spreadR = radius + (rng() + rng() - 1) * .22
-      ringPoint.set(Math.cos(a) * spreadR, (rng() - .5) * .12, Math.sin(a) * spreadR).applyQuaternion(tiltQ)
-      const big = rng() > .97
-      introRows.push({ position: ringPoint.toArray(), color: tint(big ? '#ffffff' : '#cfdcf5', big ? 1.6 : .5 + rng() * .5), seed: rng(), size: big ? 9 : 1.2 + rng() * 2 })
-    }
-  }
-  for (let i = 0; i < (lite ? 120 : 320); i++) {
-    ringNormal.set(rng() - .5, rng() - .5, rng() - .5).normalize().multiplyScalar(Math.pow(rng(), 2) * .9)
-    introRows.push({ position: ringNormal.toArray(), color: tint('#fff6e0', .8 + rng()), seed: rng(), size: 2 + rng() * 4 })
-  }
-  const introPoints = ringPoints(introRows)
-  intro.add(introPoints)
-  const introCore = makePoints([{ position: [0, 0, 0], drift: [0, 0, 0], color: tint('#fff4dc', 1.2), seed: .5, size: 150, kind: .8 }])
-  intro.add(introCore)
-  group.add(intro)
-
-  const pointSets = [strandPoints, sparklePoints, discPoints, core, introCore]
-
   return {
     group,
-    frame({ time, dt, spread, burstRadius, burstCore, audio, pixels, reduce, assemble }) {
-      for (const points of pointSets) {
-        const u = points.material.uniforms
-        u.time.value = time; u.pixels.value = pixels; u.audio.value = audio
-        u.assemble.value = assemble
-      }
-      // The opening core and rings are not part of the swirl.
-      core.material.uniforms.assemble.value = 1
-      introCore.material.uniforms.assemble.value = 1
-      for (const points of [strandPoints, sparklePoints]) {
-        const u = points.material.uniforms
-        u.spread.value = spread; u.burstRadius.value = burstRadius; u.burstCore.value = burstCore
-      }
-      if (!reduce) discGroup.rotation.y -= dt * .06
-
-      // Opening rings: orbit, then collapse into the core as the swirl begins.
-      const collapse = T.MathUtils.smoothstep(assemble, .1, .42)
-      intro.visible = collapse < 1
-      if (intro.visible) {
-        intro.rotation.y = time * 1.1
-        intro.rotation.x = Math.sin(time * .7) * .2
-        intro.scale.setScalar(Math.max(.001, 1 - collapse * .92))
-        introPoints.material.uniforms.time.value = time
-        introPoints.material.uniforms.pixels.value = pixels
-        introPoints.material.uniforms.fade.value = 1 - collapse
-        const flash = Math.sin(collapse * Math.PI)
-        introCore.material.uniforms.audio.value = flash * 2.5
-        introCore.scale.setScalar(1 + flash * 1.5)
-      }
-
-      // Topper grows in once the strands have mostly arrived.
-      const reveal = T.MathUtils.smoothstep(assemble, .62, .95)
-      topper.visible = reveal > .01
-      topper.position.y = topperHeight(topperY, spread)
-      topper.scale.setScalar(Math.max(.001, reveal * (1 + audio * .15)))
-      lamp.intensity = (4 + audio * 10) * reveal
-      if (!reduce) rings.forEach((ring, i) => { ring.rotation.y = time * (.6 + i * .25) * (i % 2 ? -1 : 1) })
+    dust: [strandPoints, sparklePoints],
+    // The burst ball was tuned for up to 10000 points; denser trees dim in it (amount 0..1) so it doesn't white out.
+    burst(amount) { strandPoints.material.uniforms.fade.value = 1 + (Math.min(1, BURST_POINTS / total) - 1) * amount },
+    // turn: auto-rotation is on. reveal: the opening's fade-in (1 = shown).
+    frame({ time, dt, audio, pixels, turn, assemble, reveal }) {
+      const u = discPoints.material.uniforms
+      u.time.value = time; u.pixels.value = pixels; u.audio.value = audio
+      u.assemble.value = assemble; u.fade.value = reveal
+      if (turn) discGroup.rotation.y -= dt * .06
     },
     dispose() {
       group.traverse(object => { object.geometry?.dispose(); object.material?.dispose() })

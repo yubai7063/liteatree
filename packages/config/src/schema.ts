@@ -16,19 +16,21 @@ export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-
 /** Sky presets: each fills the layer switches and sliders below (see sky.ts). Version 1 stored one of these as `sky.type`. */
 export const SKY_PRESETS = ['aurora', 'starfield', 'gradient'] as const
 export const TERRAIN_TYPES = ['mountains', 'forest', 'town', 'none'] as const
-export const NEEDLES = ['spruce', 'frost', 'emerald'] as const
-export const TOPPERS = ['star', 'snowflake', 'heart'] as const
-export const GARLANDS = ['warm', 'candy', 'ice'] as const
+/** none hides the needles and the trunk, leaving the stardust (or 鎏金星河's light strands) as the tree. */
+export const NEEDLES = ['spruce', 'frost', 'emerald', 'none'] as const
+export const TOPPERS = ['star', 'snowflake', 'heart', 'orbit'] as const
+export const GARLANDS = ['warm', 'candy', 'ice', 'none'] as const
 
 export const LIMITS = {
   photos: 100,
   tracks: 5,
   particles: { min: 1000, max: 10000 },
+  strands: { min: 3000, max: 40000 },
   ornaments: { min: 0, max: 600 },
 } as const
 
 export const TreeConfigSchema = z.object({
-  version: z.literal(2),
+  version: z.literal(3),
   theme: z.enum(THEMES),
   // Four layers that blend together, plus the moon (ARCHITECTURE §8). Colours are raw shader values ×255.
   sky: z.object({
@@ -66,6 +68,8 @@ export const TreeConfigSchema = z.object({
     accentBrightness: unit,
     needles: z.enum(NEEDLES),
     particles: z.number().int().min(LIMITS.particles.min).max(LIMITS.particles.max),
+    // 鎏金星河 only: light points weaving the body of the tree, in place of `particles` (renderer galaxy.js).
+    strands: z.number().int().min(LIMITS.strands.min).max(LIMITS.strands.max),
     topper: z.enum(TOPPERS),
     // Auto-rotation; speed 0..1 maps to 0.03..0.48 rad/s, 0.5 being the upstream 0.12 (renderer tree.js).
     rotate: z.object({ enabled: z.boolean(), speed: unit }),

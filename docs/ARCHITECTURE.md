@@ -160,8 +160,8 @@
 
 ```ts
 TreeConfig {
-  version: 2
-  theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle'
+  version: 3
+  theme: 'aurora-peaks' | 'starry-night' | 'twilight-town' | 'golden-candle' | 'galaxy-dream'
   sky:     { horizon, zenith,                                      // 底色
              stars:    { enabled, density, brightness, size, color, twinkle, twinkleSpeed },
              aurora:   { enabled, intensity, height, tilt, colors: [低, 高, 紫] },
@@ -172,12 +172,13 @@ TreeConfig {
   tree:    { primary, primaryEnabled, primaryBrightness: 0..1,
              accent, accentEnabled, accentBrightness: 0..1,
              colorMix: 0..1,                                     // 彩色星尘里主色的占比，点缀色 = 1 − colorMix
-             needles: 'spruce' | 'frost' | 'emerald', particles: number,
-             topper: 'star' | 'snowflake' | 'heart',
+             needles: 'spruce' | 'frost' | 'emerald' | 'none', particles: number,
+             strands: 3000..40000,                               // 只用于鎏金星河：树身光带的粒子数，代替 particles
+             topper: 'star' | 'snowflake' | 'heart' | 'orbit',
              rotate: { enabled, speed: 0..1 },                   // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
              assemble,                                           // 开场动画：树顶描线点亮 → 星光漂浮 → 成树；关掉直接显示完整的树
              burstSize: 0..1 }                                   // 绽放范围：光球内核和外圈 ×0.9..1.8，默认 0.5 = ×1.35
-  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
+  decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice' | 'none',
              garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
   effects: { bloom: 0..1 }
@@ -194,18 +195,20 @@ TreeConfig {
 
 **纪念日**（2026-12-10）：`text.countdown` 是控制台「文字」页的「纪念日」，有两种方式。`mode: 'countdown'`（默认，旧数据缺字段时也是它）与原来一样：倒数到圣诞节或自定义日期的天、时、分、秒，过了日期停在 0。`mode: 'elapsed'` 是正计时：从 `target`（过去的日期，精确到分钟，按北京时间录入）起已经过了多久，每秒更新，日期在未来时显示 0。正计时显示为「`label` 数字 单位 `suffix`」，例如「我们已经在一起 520 天啦」；`units` 选 `days`（默认，只显示天数）、`years`（「1 年 155 天」，不满一年只显示天）或 `clock`（天时分秒四格，不显示 `suffix`）。`suffix` 最多 6 个字，和 `label` 一样过敏感词检查。切换方式时，没改过的默认文案换成另一种方式的默认值（倒计时「距离圣诞节」/「距离纪念日」，正计时「我们已经在一起」+「啦」）。`elapsed` 配 `'christmas'` 的数据不会由控制台产生，查看页按倒计时处理。
 
-**开场动画**（2026-12-18 改版，取代 12-10 的漩涡开场和开场页）：查看页不再有开场页。设了访问密码的树先显示纯黑屏和一个密码框；验证通过后输入框淡出，全黑停顿一下，再播三维开场。没设密码的树直接从黑屏开始播。开场在黑色背景上进行（渲染器 `opening.js` 时间线，经典主题约 13.4 秒，lite 约 8.7 秒）：
+**开场动画**（2026-12-18 改版，取代 12-10 的漩涡开场和开场页）：查看页不再有开场页。设了访问密码的树先显示纯黑屏和一个密码框；验证通过后输入框淡出，全黑停顿一下，再播三维开场。没设密码的树直接从黑屏开始播。开场在黑色背景上进行（渲染器 `opening.js` 时间线，各主题相同，约 13.4 秒，lite 约 8.7 秒）：
 
 1. 屏幕中间先亮起树顶装饰轮廓上的关键点，再有一条光线按顺序把各点连起来，勾出轮廓，然后树顶实体整体变亮。这时树顶放大到约 2.3 倍，正对镜头。
 2. 星尘、彩球和礼物从屏幕四周飞入，聚成「星光漂浮」的光球，树顶在光球中心，同时缩回原大小。
 3. 灯串从树底沿螺旋向上逐段生长。稍晚一点，星尘、彩球和礼物按高度从下往上收拢回树形，树顶随最后一批星尘升回树尖。
-4. 最后，星光漂浮模式下不显示的枝叶和树干，连同天空、地形、地面光晕、雪花和照片一起淡入。开场结束后，页面上的标题和按钮才淡入。
+4. 最后，星光漂浮模式下不显示的枝叶和树干，连同天空、地形、地面光晕（鎏金星河是星盘）、雪花和照片一起淡入。开场结束后，页面上的标题和按钮才淡入。
 
-右下角有灰色带下划线的「跳过」，点击直接显示完整的树。`tree.assemble` 关掉时，验证后直接显示完整的树。控制台预览（`?preview`）和 `prefers-reduced-motion` 时也跳过。音乐在密码提交后随开场开始；没设密码的树，访客第一次点击页面后才开始。鎏金星河主题暂不参与新开场，保留原来的漩涡聚合（`assemble` 0 → 1，约 5.6 秒），控制台切换开关时同样会重播。
+右下角有灰色带下划线的「跳过」，点击直接显示完整的树。`tree.assemble` 关掉时，验证后直接显示完整的树。控制台预览（`?preview`）和 `prefers-reduced-motion` 时也跳过。音乐在密码提交后随开场开始；没设密码的树，访客第一次点击页面后才开始。在装扮面板里重新打开「开场动画」时，播放的是较短的漩涡聚合（`assemble` 0 → 1，约 4.2 秒）。
+
+**鎏金星河与装饰**（2026-12-22）：鎏金星河只把星尘换成光带、把地面换成星盘（`galaxy.js`），针叶、树顶、灯串、礼盒、彩球、开场和绽放都与其他主题走同一条路径。针叶和灯串有「无」（`none`，针叶选「无」时树干也隐藏），树顶有「星环」（`orbit`），所有主题都能选。鎏金星河预设默认是无针叶、无灯串、礼盒和彩球为 0、星环树顶。关闭自动旋转时星盘也停。树身的密度由 `tree.strands`（面板里的「树身粒子」，只在这个主题下显示，代替「星尘密度」）决定，默认 9000，lite 取四分之一，触屏最多 24000；超过 10000 时绽放光球按比例调暗，避免过曝。
 
 **绽放范围**（2026-12-10）：绽放时星尘聚成以树为中心的光球（约 68% 在内核，其余散在外圈）。渲染器按镜头距离和可见宽高算出基准大小（内核 min(7, 半宽×0.86, 半高×0.62)，外圈 min(9.8, 半宽×1.15, 半高×0.85)，取自 aurora-noel），再乘 `0.9 + 0.9 × burstSize`。乘完再按画面留出的空间封顶：竖屏手机的内核不超出祝福语与底部按钮之间的空白带（×0.92，外圈 ×1.15），桌面和横屏不超出画面高度（内核 ×1，外圈 ×1.5，两侧可以溢出）。所以手机上空白带有限，默认档以上变化不大。缩放镜头时随时重算。控制台色板每组 8 到 10 个颜色；已存的颜色不在列表里时，以「当前颜色」排在最前，仍显示为选中。
 
-**版本升级**：version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6；雪量减半（新刻度上限是原来的 5 倍）。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
+**版本升级**：当前是 version 3。version 1、2 的鎏金星河数据里存着当时不生效的装饰设置，`upgradeConfig` 把它们改成当时实际看到的样子（针叶和灯串 `none`、树顶 `orbit`、礼盒和彩球 0，`strands` 取原来的 `particles`）；其他主题从 2 到 3 只改版本号。version 1 的 `sky: { type, colors[6], starDensity }` 由 `upgradeConfig` 映射为对应预设的参数：colors 依次是底色两色、该类型图层的三色、星光色；starDensity 0..1 落在新刻度的 0.2..0.6；雪量减半（新刻度上限是原来的 5 倍）。`resolveConfig` 先升级再合并，所以旧的前端或数据都能通过校验；服务端启动时的数据迁移 `003_sky_layers.data` 把库里已有的草稿和发布版本一次性改写成 version 2。
 
 站点级设置（不属于 TreeConfig）：子域名、访问密码、是否开启访问统计（**默认关闭**）。
 
@@ -214,6 +217,7 @@ TreeConfig {
 2. **星空静夜**。
 3. **暮色小镇**。
 4. **暖金烛光**。
+5. **鎏金星河**：深空里的光带树，脚下是星盘。
 
 ### 8.2 V1 之后的计划
 - 更多天空和地形种类、树形、相框风格、字体。

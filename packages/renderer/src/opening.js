@@ -1,4 +1,4 @@
-// Opening timeline for the classic themes (scene.js drives it, tree.js draws it). Seconds from the moment the
+// Opening timeline, the same for every theme (scene.js drives it, tree.js draws it). Seconds from the moment the
 // world starts, on a black screen:
 //   points   the topper's outline points light up one by one
 //   trace    a line runs from point to point around the outline
@@ -6,7 +6,7 @@
 //   gather   stardust, baubles and gifts fly in from all sides into the 星光漂浮 ball around the topper
 //   grow     the garland builds from the bottom of the tree up
 //   settle   a little behind it, the floating stardust collapses into the tree, bottom first
-//   reveal   what 星光漂浮 hides (needles, trunk) fades in with the sky, ground, snow and photos
+//   reveal   what 星光漂浮 hides (needles, trunk) fades in with the sky, ground (or galaxy disc), snow and photos
 // Lite runs the same steps faster. Tune here: every phase is [start, end].
 const PHASES = {
   points: [0.6, 2.0],

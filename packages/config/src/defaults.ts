@@ -3,7 +3,7 @@ import type { TreeConfig } from './schema'
 // Values mirror upstream aurora-noel @4db1dd0 so the default config
 // reproduces the original look (ARCHITECTURE §15, P0).
 export const DEFAULT_CONFIG: TreeConfig = {
-  version: 2,
+  version: 3,
   theme: 'aurora-peaks',
   // Raw shader values ×255 (renderer sky.js). The aurora preset with the upstream colours; the other layers' colours
   // are what they show when switched on. The moon follows the real lunar phase of the visitor's day.
@@ -40,6 +40,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     accentBrightness: 0.6,
     needles: 'spruce',
     particles: 6000,
+    strands: 9000,
     topper: 'star',
     rotate: { enabled: true, speed: 0.5 },
     assemble: true,

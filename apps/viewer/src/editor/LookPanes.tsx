@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Check, Heart, Palette, Snowflake, Star } from 'lucide-react'
+import { Check, Heart, Orbit, Palette, Snowflake, Star } from 'lucide-react'
 import {
   applySkyPreset, applyTheme, LIMITS, matchSkyPreset, moonPhase, SKY_PRESET_LABELS, SKY_PRESETS, THEME_LABELS, THEMES,
   type SkyConfig, type ThemeId, type TreeConfig,
@@ -214,13 +214,15 @@ export function TreePane({ config, edit }: PaneProps) {
       </Layer>
       <div className="field"><span className="label">针叶</span>
         <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
-          options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }]} />
+          options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }, { value: 'none', label: '无' }]} />
       </div>
-      <Range label="星尘密度" value={tree.particles} min={LIMITS.particles.min} max={LIMITS.particles.max} step={500}
-        display={tree.particles.toLocaleString('en-US')} onChange={particles => setTree({ particles })} />
+      {config.theme === 'galaxy-dream' ? <Range label="树身粒子" value={tree.strands} min={LIMITS.strands.min} max={LIMITS.strands.max} step={1000}
+        display={tree.strands.toLocaleString('en-US')} onChange={strands => setTree({ strands })} />
+      : <Range label="星尘密度" value={tree.particles} min={LIMITS.particles.min} max={LIMITS.particles.max} step={500}
+        display={tree.particles.toLocaleString('en-US')} onChange={particles => setTree({ particles })} />}
       <div className="field"><span className="label">树顶</span>
         <Seg label="树顶" value={tree.topper} onChange={topper => setTree({ topper })}
-          options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }]} />
+          options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }, { value: 'orbit', label: '星环', icon: Orbit }]} />
       </div>
       <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
         onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
@@ -246,12 +248,12 @@ export function TreePane({ config, edit }: PaneProps) {
     <section className="grp">
       <h4>灯串</h4>
       <Seg label="灯串" value={decor.garland} onChange={garland => setDecor({ garland })}
-        options={[{ value: 'warm', label: '暖光' }, { value: 'candy', label: '糖果' }, { value: 'ice', label: '冰蓝' }]} />
-      <Layer title="跟随点缀色" hint="比例低时先换彩色小灯，再往上换普通小灯" on={decor.garlandAccent.enabled}
+        options={[{ value: 'warm', label: '暖光' }, { value: 'candy', label: '糖果' }, { value: 'ice', label: '冰蓝' }, { value: 'none', label: '无' }]} />
+      {decor.garland !== 'none' && <Layer title="跟随点缀色" hint="比例低时先换彩色小灯，再往上换普通小灯" on={decor.garlandAccent.enabled}
         onToggle={enabled => setDecor({ garlandAccent: { ...decor.garlandAccent, enabled } })}>
         <Range label="跟随比例" value={decor.garlandAccent.share} min={0} max={1} step={0.05}
           display={`${Math.round(decor.garlandAccent.share * 100)}%`} onChange={share => setDecor({ garlandAccent: { ...decor.garlandAccent, share } })} />
-      </Layer>
+      </Layer>}
     </section>
   </>
 }

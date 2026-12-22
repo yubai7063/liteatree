@@ -72,8 +72,8 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
   },
 
   // Deep space: a tree woven from swirling light strands over a blue-and-gold galaxy disc, with an orbit-ringed star
-  // on top. The renderer switches to its galaxy tree for this theme (galaxy.js); with terrain 'none' it also drops the
-  // snowfield. The sky is the starfield preset, moonless, its milky way in deep blues.
+  // on top. The renderer draws the stardust as galaxy strands for this theme (galaxy.js); with terrain 'none' it also
+  // drops the snowfield. Needles, garland, boxes and baubles start switched off but work as in every other theme. The sky is the starfield preset, moonless, its milky way in deep blues.
   'galaxy-dream': {
     sky: {
       ...SKY_PRESET_LAYERS.starfield,
@@ -91,10 +91,10 @@ export const THEME_PRESETS: Record<ThemeId, TreeConfigPatch> = {
     },
     // Silver strands with gold sparkles; a slower spin suits the turning galaxy disc.
     tree: {
-      primary: '#eef2ff', accent: '#ffd27a', needles: 'frost', particles: 9000, topper: 'star',
+      primary: '#eef2ff', accent: '#ffd27a', needles: 'none', particles: 9000, topper: 'orbit',
       primaryBrightness: 0.2, colorMix: 0.6, accentBrightness: 0.5, rotate: { enabled: true, speed: 0.4 }, burstSize: 0.5,
     },
-    decor: { boxColors: ['#2c4377', '#dfe6f0'], bellColor: '#c8d6e8', garland: 'ice' },
+    decor: { boxes: 0, bells: 0, boxColors: ['#2c4377', '#dfe6f0'], bellColor: '#c8d6e8', garland: 'none' },
     weather: { snow: 0.1 },
     effects: { bloom: 0.55 },
   },

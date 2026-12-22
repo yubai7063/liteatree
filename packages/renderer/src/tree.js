@@ -463,6 +463,40 @@ function topperSketch(outline, tint) {
   }
 }
 
+// The orbit topper: a bright core inside three turning rings. Same interface as star().
+const ORBIT_RINGS=[[1.15,-.5,.9],[.95,.9,.2],[.8,.3,-1.1]] // radius, tilt x, tilt z
+function orbit() {
+  const group=new T.Group(), mesh=new T.Group()
+  group.position.y=topperY
+  const glow=makePoints([
+    {position:[0,0,0],drift:[0,0,0],color:color('#f4f8ff').multiplyScalar(1.3).toArray(),seed:.3,size:120,kind:.85},
+    {position:[0,0,0],drift:[0,0,0],color:color('#9fc8ff').multiplyScalar(.5).toArray(),seed:.7,size:200,kind:0},
+  ])
+  const material=new T.MeshBasicMaterial({color:'#d6e6ff',transparent:true,opacity:.85,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
+  const rings=ORBIT_RINGS.map(([r,tiltX,tiltZ])=>{
+    const ring=new T.Mesh(new T.TorusGeometry(r,.014,6,96).rotateX(Math.PI/2),material)
+    ring.rotation.set(tiltX,0,tiltZ)
+    mesh.add(ring)
+    return ring
+  })
+  const lamp=new T.PointLight('#cfe0ff',10,12,2)
+  group.add(mesh,glow,lamp)
+  // The opening traces the largest ring in place.
+  const tips=Array.from({length:18},(_,i)=>[Math.cos(i*TAU/18)*ORBIT_RINGS[0][0],0,Math.sin(i*TAU/18)*ORBIT_RINGS[0][0]])
+  return { group,glow,lamp,tips,tint:color('#d6e6ff').multiplyScalar(1.3),sketch:null,sketchParent:rings[0],
+    pose(time,sway) { rings.forEach((ring,i)=>{ring.rotation.y=time*(.6+i*.25)*(i%2?-1:1)*sway}) },
+    setBody(amount) {
+      material.visible=amount>.001
+      material.opacity=.85*amount
+      glow.material.uniforms.fade.value=amount
+    },
+  }
+}
+
+function makeTopper(type, introDissolve) { return type==='orbit'?orbit():star(type,introDissolve) }
+
+// pose: turn the topper; sway 0..1 weights the motion (0 faces the camera). setBody 0..1 fades the solid topper in
+// for the opening; 1 is its normal state.
 function star(type='star', introDissolve) {
   const look=TOPPERS[type]??TOPPERS.star
   const group=new T.Group()
@@ -491,7 +525,19 @@ function star(type='star', introDissolve) {
   const lamp=new T.PointLight(look.lamp,13,12,2)
   group.add(mesh,glow,lamp)
   // The opening's sketch (topperSketch) is built on demand and removed once the opening ends.
-  return { group,mesh,glow,lamp,material,tips,tint:color(look.highlight).multiplyScalar(1.6),sketch:null }
+  return { group,glow,lamp,tips,tint:color(look.highlight).multiplyScalar(1.6),sketch:null,sketchParent:mesh,
+    pose(time,sway) {
+      mesh.rotation.y=Math.sin(time*.54)*.7*sway
+      mesh.rotation.z=Math.sin(time*.61)*.085*sway
+    },
+    setBody(amount) {
+      material.visible=amount>.001
+      material.opacity=amount
+      material.depthWrite=amount>=1
+      material.emissiveIntensity=.87*amount
+      glow.material.uniforms.fade.value=amount
+    },
+  }
 }
 
 function seedInstances(geometry, material, capacity) {
@@ -672,13 +718,14 @@ function decorations(lite) {
 }
 
 // TreeConfig.tree.rotate.speed 0..1 → rad/s, 0.03 (about 3.5 min a turn) to 0.48 (13 s); 0.5 is upstream's 0.12.
-// Settings that rebuild the stardust (and the galaxy tree, which is stardust too).
-const STARDUST_KEYS=['particles','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix']
+// Settings that rebuild the stardust, classic or galaxy strands.
+const STARDUST_KEYS=['particles','strands','primary','accent','primaryEnabled','primaryBrightness','accentEnabled','accentBrightness','colorMix']
 const spinRate=speed=>.03*Math.pow(2,speed*4)
 
 export function makeTree(lite, config) {
   const tree=new T.Group(), body=new T.Group()
-  let branch=needleGeometry(lite,config.needles)
+  // needles 'none' keeps the last geometry, hidden.
+  let branch=needleGeometry(lite,config.needles), builtNeedles=config.needles
   const needleMaterial=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide,envMapIntensity:.72})
   const wood=new T.MeshStandardMaterial({color:'#433327',roughness:.93})
   const branchWood=wood.clone()
@@ -695,16 +742,18 @@ export function makeTree(lite, config) {
   trunk.position.y=startY+.68
   body.add(trunk,foliage)
   const bulbs=garland(lite,config,introDissolve), jewelry=decorations(lite)
-  let topper=star(config.topper,introDissolve)
+  let topper=makeTopper(config.topper,introDissolve)
   body.add(bulbs.group,topper.group,jewelry.baubles,jewelry.boxes)
   tree.add(body)
   let particles, previous, galaxy=null
-  const galaxyStyle=()=>previous?.style==='galaxy'
+  // The visible stardust: 鎏金星河 swaps the classic particles for its strands (galaxy.js); all else is shared.
+  const dust=()=>galaxy?galaxy.dust:[particles]
+  const hasNeedles=()=>previous.needles!=='none', hasGarland=()=>previous.garland!=='none'
   function update(settings) {
     if(settings.style==='galaxy') {
       if(!galaxy || ['style',...STARDUST_KEYS].some(key=>previous[key]!==settings[key])) {
         if(galaxy){tree.remove(galaxy.group);galaxy.dispose()}
-        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height,topperHeight})
+        galaxy=makeGalaxy(lite,settings,{makePoints,introTarget,burstTarget,widthAt,startY,height})
         tree.add(galaxy.group)
       }
     } else if(galaxy) {
@@ -716,7 +765,8 @@ export function makeTree(lite, config) {
       tree.add(particles)
     }
     if(!previous || ['boxes','bells','box1','box2','bellColor'].some(key=>previous[key]!==settings[key])) jewelry.update(settings)
-    if(previous && previous.needles!==settings.needles) {
+    if(settings.needles!=='none' && builtNeedles!==settings.needles) {
+      builtNeedles=settings.needles
       const old=branch
       branch=needleGeometry(lite,settings.needles)
       branchMesh.geometry=branch.branches
@@ -727,9 +777,10 @@ export function makeTree(lite, config) {
     if(previous && previous.topper!==settings.topper) {
       body.remove(topper.group)
       topper.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
-      topper=star(settings.topper,introDissolve)
+      topper=makeTopper(settings.topper,introDissolve)
       body.add(topper.group)
     }
+    particles.visible=!galaxy
     previous={...settings}
   }
   // Opening (scene.js): o = { points, trace, sketch, body, topperScale, gather, settle, grow, reveal }, all 0..1
@@ -739,10 +790,10 @@ export function makeTree(lite, config) {
     wasOpening=true
     introDissolve.value=0
     dissolve.value=trunkDissolve.value=1-o.reveal
-    trunk.visible=foliage.visible=o.reveal>0
+    trunk.visible=foliage.visible=hasNeedles() && o.reveal>0
     const crownWidth=1+.21*dissolve.value
     foliage.scale.set(crownWidth,1,crownWidth)
-    bulbs.group.visible=o.grow>0
+    bulbs.group.visible=hasGarland() && o.grow>0
     bulbs.grow(o.grow)
     jewelry.baubles.visible=jewelry.boxes.visible=o.gather>0
     jewelry.baubles.scale.setScalar(1)
@@ -752,45 +803,39 @@ export function makeTree(lite, config) {
     topper.group.visible=o.points>0
     topper.group.position.y=topperHeight(topperY,1-T.MathUtils.smoothstep(o.settle,.3,1))
     // Face the camera while the outline is drawn; the usual sway eases in as the stardust gathers.
-    const sway=reduce?0:o.gather
-    topper.mesh.rotation.y=Math.sin(time*.54)*.7*sway
-    topper.mesh.rotation.z=Math.sin(time*.61)*.085*sway
+    topper.pose(time,reduce?0:o.gather)
     topper.group.scale.setScalar(o.topperScale*(1+audio*.19))
-    topper.material.visible=o.body>.001
-    topper.material.opacity=o.body
-    topper.material.depthWrite=o.body>=1
-    topper.material.emissiveIntensity=.87*o.body
-    topper.glow.material.uniforms.fade.value=o.body
+    topper.setBody(o.body)
     topper.lamp.intensity=(3+audio*12)*o.body
     if(!topper.sketch && o.sketch>0) {
       topper.sketch=topperSketch(topper.tips,topper.tint)
-      topper.mesh.add(topper.sketch.group)
+      topper.sketchParent.add(topper.sketch.group)
     }
     topper.sketch?.frame({lit:o.points,trace:o.trace,fade:o.sketch,time,pixels})
-    for(const points of [particles,bulbs.points,topper.glow]) {
+    for(const points of [...dust(),bulbs.points,topper.glow]) {
       const u=points.material.uniforms
       u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=1
     }
-    const u=particles.material.uniforms
-    u.spread.value=1;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
-    u.gather.value=o.gather;u.settle.value=o.settle
+    for(const points of dust()) {
+      const u=points.material.uniforms
+      u.spread.value=1;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
+      u.gather.value=o.gather;u.settle.value=o.settle
+    }
   }
   function resetOpening() {
     if(!wasOpening)return
     wasOpening=false
     bulbs.grow(1)
-    topper.material.visible=true
-    topper.material.opacity=1
-    topper.material.depthWrite=true
-    topper.material.emissiveIntensity=.87
-    topper.glow.material.uniforms.fade.value=1
+    topper.setBody(1)
     if(topper.sketch) {
-      topper.mesh.remove(topper.sketch.group)
+      topper.sketchParent.remove(topper.sketch.group)
       topper.sketch.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
       topper.sketch=null
     }
-    const u=particles.material.uniforms
-    u.gather.value=1;u.settle.value=-1
+    for(const points of new Set([particles,...dust()])) {
+      const u=points.material.uniforms
+      u.gather.value=1;u.settle.value=-1
+    }
   }
   update(config)
   return {
@@ -798,16 +843,8 @@ export function makeTree(lite, config) {
     frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1,opening=null}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
-      // 鎏金星河: the galaxy tree (galaxy.js) replaces the needles, ornaments and stardust.
-      if(galaxyStyle() && galaxy) {
-        body.visible=false
-        particles.visible=false
-        galaxy.frame({time,dt,spread,burstRadius,burstCore,audio,pixels,reduce,assemble})
-        return
-      }
-      // Leaving 鎏金星河 must undo what its branch hid above, or the classic tree stays invisible.
-      body.visible=true
-      particles.visible=true
+      galaxy?.burst(opening?1-opening.settle:spread)
+      galaxy?.frame({time,dt,audio,pixels,turn:!reduce && previous.rotate,assemble,reveal:opening?opening.reveal:1})
       if(opening) {
         openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},opening)
         return
@@ -820,9 +857,9 @@ export function makeTree(lite, config) {
       introDissolve.value=1-bodyReveal
       dissolve.value=Math.max(T.MathUtils.smoothstep(spread,.04,.61),1-bodyReveal)
       trunkDissolve.value=Math.max(T.MathUtils.smoothstep(floating,.04,.61),1-bodyReveal)
-      trunk.visible=trunkDissolve.value<1
-      bulbs.group.visible=introDissolve.value<1
-      foliage.visible=dissolve.value<1
+      trunk.visible=hasNeedles() && trunkDissolve.value<1
+      bulbs.group.visible=hasGarland() && introDissolve.value<1
+      foliage.visible=hasNeedles() && dissolve.value<1
       const crownWidth=1+.21*dissolve.value
       foliage.scale.set(crownWidth,1,crownWidth)
       jewelry.baubles.visible=ornamentIn>.01
@@ -832,16 +869,17 @@ export function makeTree(lite, config) {
       jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
       topper.group.position.y=topperHeight(topperY,spread)
-      topper.mesh.rotation.y=reduce?.07:Math.sin(time*.54)*.7
-      topper.mesh.rotation.z=reduce?.04:Math.sin(time*.61)*.085
+      topper.pose(time,reduce?0:1)
       topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
       topper.lamp.intensity=(3+audio*12)*bodyReveal
-      for(const points of [particles,bulbs.points,topper.glow]) {
+      for(const points of [...dust(),bulbs.points,topper.glow]) {
         const u=points.material.uniforms
         u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=assemble
       }
-      const u=particles.material.uniforms
-      u.spread.value=spread;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
+      for(const points of dust()) {
+        const u=points.material.uniforms
+        u.spread.value=spread;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
+      }
     },
   }
 }

@@ -1,4 +1,4 @@
-import { SKY_PRESETS, THEMES, type SkyConfig, type SkyPresetId, type ThemeId } from './schema'
+import { LIMITS, SKY_PRESETS, THEMES, type SkyConfig, type SkyPresetId, type ThemeId } from './schema'
 
 // The sky is four layers that blend (stars, aurora, milky way, horizon glow) plus the moon. The three sky types of
 // version 1 are now presets: picking one fills the layer switches and sliders below and leaves every colour alone.
@@ -103,16 +103,35 @@ export const legacySnow = (s: number) => Math.round(s * 500) / 1000
 const LEGACY_SKY_KEYS = ['type', 'colors', 'starDensity']
 
 /**
+ * Version 2 鎏金星河 ignored these settings and always drew bare strands under the orbit topper, whatever was stored.
+ * Version 3 honours them, so older data is set to what it looked like. The strands had no setting of their own and
+ * followed `particles`.
+ */
+function legacyGalaxy(raw: Record<string, unknown>): Record<string, unknown> {
+  const part = (value: unknown) => (isPlainObject(value) ? value : {})
+  const tree = part(raw.tree)
+  const strands = typeof tree.particles === 'number' ? { strands: Math.max(LIMITS.strands.min, tree.particles) } : {}
+  return {
+    ...raw,
+    tree: { ...tree, ...strands, needles: 'none', topper: 'orbit' },
+    decor: { ...part(raw.decor), boxes: 0, bells: 0, garland: 'none' },
+  }
+}
+
+/**
  * Upgrades stored or incoming config data to the current version before it is merged and validated.
- * Version 1 differs in `sky` and in the scale of `weather.snow`. Anything that isn't an object passes through for the schema to reject.
+ * Version 1 differs in `sky` and in the scale of `weather.snow`, versions 1 and 2 in 鎏金星河 (legacyGalaxy).
+ * Data without a version is current unless its sky is version 1's. Anything that isn't an object passes through for
+ * the schema to reject.
  */
 export function upgradeConfig(raw: unknown): unknown {
   if (!isPlainObject(raw)) return raw
   const sky = raw.sky
   const legacySkyData = isPlainObject(sky) && LEGACY_SKY_KEYS.some(key => key in sky)
-  if (raw.version !== 1 && !legacySkyData) return raw
+  const old = raw.version === 1 || raw.version === 2
+  if (!old && !legacySkyData) return raw
   const theme: ThemeId = THEMES.includes(raw.theme as ThemeId) ? (raw.theme as ThemeId) : 'aurora-peaks'
-  const out: Record<string, unknown> = { ...raw, version: 2 }
+  const out: Record<string, unknown> = { ...(old && theme === 'galaxy-dream' ? legacyGalaxy(raw) : raw), version: 3 }
   if (legacySkyData) out.sky = legacySky(sky, theme)
   // Version 2 doubled the snow scale: the old maximum sits at 0.5, so halving keeps the same number of flakes.
   const weather = raw.weather
