@@ -284,9 +284,7 @@ export function createWorld(element, initialConfig, options={}) {
   // Opening assembly (0 → 1 over 4.2 s). Skipped with reduced motion, in the console preview and when tree.assemble is off;
   // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
   const skipAssemble=reduce || options.mode==='preview' || !config.tree.assemble
-  // Pages open with the topper sketch → 星光漂浮 → tree sequence (opening.js) instead. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
-  // openingPlan: which of OPENING_PLANS plays.
-  let openingPlan=options.openingPlan??'ball'
+  // Pages open with the topper sketch → drop and stardust ball → spiral climb that builds the tree (opening.js) instead. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
   let openingTime=!skipAssemble && options.opening!==false?0:null
   let assemble=skipAssemble || openingTime!==null?1:0
   let openingEnded=false, openingFrozen=false
@@ -425,7 +423,7 @@ export function createWorld(element, initialConfig, options={}) {
     let opening=null
     if(openingTime!==null) {
       if(!openingFrozen)openingTime+=dt
-      opening=openingAt(openingTime,lite,openingPlan)
+      opening=openingAt(openingTime,lite)
       if(opening.done){opening=null;openingTime=null}
     }
     if(!opening)endOpening()
@@ -515,8 +513,8 @@ export function createWorld(element, initialConfig, options={}) {
   return {
     apply,
     setMode(next){ mode=next },
-    replayOpening(plan=openingPlan){
-      openingPlan=plan;openingTime=0;openingFrozen=openingEnded=false
+    replayOpening(){
+      openingTime=0;openingFrozen=openingEnded=false
       assemble=1
     },
     skipOpening(){ if(openingTime!==null)openingTime=Infinity },

@@ -163,18 +163,18 @@ describe('topper size', () => {
 })
 
 describe('opening flight', () => {
-  it.each(['ball', 'trail'])('plan %s: the topper drops, climbs at 80% and lands at its configured size', plan => {
+  it('the topper drops, climbs at 80% and lands at its configured size', () => {
     const tree = makeTree(true, settings('aurora-peaks', { tree: { topperSize: 1.5 } }))
-    const play = t => tree.frame({ time: 1, dt: 1 / 60, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1, opening: t === null ? null : openingAt(t, false, plan) })
+    const play = t => tree.frame({ time: 1, dt: 1 / 60, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1, opening: t === null ? null : openingAt(t) })
     const topper = () => tree.root.children[0].children.find(child => child.children.some(node => node.isPointLight))
-    const start = t => { for (let x = 0; x < 20; x += 0.01) if (openingAt(x, false, plan).climb > t) return x }
+    const start = t => { for (let x = 0; x < 20; x += 0.01) if (openingAt(x).climb > t) return x }
     play(start(0))
     expect(topper().position.y).toBeLessThan(-4)
     expect(Math.hypot(topper().position.x, topper().position.z)).toBeGreaterThan(4)
     expect(topper().scale.x).toBeCloseTo(0.8, 2)
     play(start(0.5))
     expect(topper().scale.x).toBeCloseTo(0.8, 2)
-    play(openingLength(false, plan) - 0.01)
+    play(openingLength(false) - 0.01)
     const landed = topper().position.clone()
     expect(topper().scale.x).toBeCloseTo(1.5)
     play(null)

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { OPENING_PLANS, TRAVEL, openingAt, openingLength } from './opening'
+import { TRAVEL, openingAt, openingLength } from './opening'
 
-describe.each(OPENING_PLANS)('openingAt, plan %s', plan => {
-  const length = openingLength(false, plan)
-  const at = t => openingAt(t, false, plan)
+describe('openingAt', () => {
+  const length = openingLength(false)
+  const at = t => openingAt(t)
   const reach = (key, value) => { for (let t = 0; t <= length; t += 0.01) if (at(t)[key] >= value) return t; return Infinity }
 
   it('starts on a black screen', () => {
@@ -42,9 +42,9 @@ describe.each(OPENING_PLANS)('openingAt, plan %s', plan => {
   })
 
   it('runs faster in lite mode', () => {
-    const lite = openingLength(true, plan)
+    const lite = openingLength(true)
     expect(lite).toBeLessThan(length)
-    expect(openingAt(lite + 0.01, true, plan).done).toBe(true)
-    expect(openingAt(lite, false, plan).done).toBe(false)
+    expect(openingAt(lite + 0.01, true).done).toBe(true)
+    expect(openingAt(lite).done).toBe(false)
   })
 })

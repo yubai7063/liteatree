@@ -175,12 +175,11 @@ const pointVertex=`
   // Opening (scene.js opening timeline); the defaults leave the points untouched.
   // gather 0..1: burst-ball points fly in from far outside (1 = arrived), roughly in the order they leave again.
   // settle -travel..1: points go home in the order the topper flew past them (spiralPass), each taking travel;
-  // they come out of the burst ball, or with stream 1 out of the dark. Below -1 = off, spread rules.
+  // they come out of the burst ball. Below -1 = off, spread rules.
   // grow: garland bulbs light up to this height fraction of the tree (2 = all lit).
   // fade: overall brightness.
   uniform float gather;
   uniform float settle;
-  uniform float stream;
   uniform float turn; // radians the opening's ball still has to turn
   const float travel=${TRAVEL.toFixed(3)};
   uniform float grow;
@@ -219,16 +218,6 @@ const pointVertex=`
     }
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
-    if(stream>.5 && settle>-1.){
-      // From out in the dark, sweeping round the way the topper flies.
-      // Every point gets its own heading (outward, but as often from above or below), distance and sweep.
-      float side=atan(position.z,position.x)+(chance.x-.5)*2.4;
-      vec3 away=normalize(vec3(cos(side),(chance.y-.4)*2.6,sin(side)));
-      p=position+away*expansion*(5.+13.*chance.z);
-      float sweep=-expansion*(.5+1.3*chance.y);
-      float sc=cos(sweep), ss=sin(sweep);
-      p.xz=vec2(p.x*sc-p.z*ss,p.x*ss+p.z*sc);
-    }
     float particleT=clamp(assemble/.72,0.,1.);
     float intro=1.-particleT;
     float vortex=pow(intro,1.5);
@@ -270,7 +259,7 @@ const pointVertex=`
     }
     vColor=color*(sparkle+audio*.35)*(1.+.62*vBurst)*(1.+vortex*.65)*garlandFade*(1.+head*1.6);
     // The opening's fades also dim the white core the fragment adds, so hidden points are truly dark.
-    vFade=fade*smoothstep(0.,.55,arrive)*(stream>.5?smoothstep(0.,.5,home):1.)*(garland>.5 && grow<1.5?smoothstep(treeT-.012,treeT,grow):1.);
+    vFade=fade*smoothstep(0.,.55,arrive)*(garland>.5 && grow<1.5?smoothstep(treeT-.012,treeT,grow):1.);
     vColor*=vFade;
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
@@ -306,7 +295,7 @@ export function makePoints(rows, garland=false) {
   }
   const uniforms={ time:{value:0}, spread:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
     burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1},
-    gather:{value:1}, settle:{value:SETTLE_OFF}, stream:{value:0}, turn:{value:0}, grow:{value:2}, fade:{value:1}, scale:{value:1} }
+    gather:{value:1}, settle:{value:SETTLE_OFF}, turn:{value:0}, grow:{value:2}, fade:{value:1}, scale:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -636,9 +625,9 @@ function animateOrnaments(parts, motion) {
   // core: the burst ball's core radius from scene.js. The intro vortex keeps the upstream scatter targets
   // (scaled 1.25); the burst goes to the ball. If both run at once the target blends by their weights.
   // gather / settle: the opening (scene.js), as in the stardust shader. gather 0..1 flies each piece in from
-  // far outside the ball, growing as it comes; settle sends each home after the topper passed it;
-  // stream: out of the dark instead of the ball.
-  return (count,spread,core,vortex=0,gather=1,settle=SETTLE_OFF,stream=false,turn=0)=>{
+  // far outside the ball, growing as it comes; settle sends each home after the topper passed it.
+  // turn: radians the ball still has to turn.
+  return (count,spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0)=>{
     if(spread===lastSpread && core===lastCore && count===lastCount && vortex===lastVortex
       && gather===lastGather && settle===lastSettle && turn===lastTurn)return
     if(spread===0 && vortex===0) {
@@ -662,13 +651,6 @@ function animateOrnaments(parts, motion) {
           T.MathUtils.lerp(home.y,target.y,amount)+rise*lift,
           T.MathUtils.lerp(home.z,target.z,amount),
         )
-        if(stream) {
-          away.copy(home).setY(0).normalize().setY(axis.y*1.2).multiplyScalar(local*(7+8*(axis.x+.5)))
-            .applyAxisAngle(up,local*(1.1+axis.z))
-          position.copy(home).add(away)
-          position.y+=rise*lift
-          size=Math.max(.001,1-local)
-        }
         if(gather<1) {
           const delay=(pass*.6+(i*.6180339)%1*.4)*.5
           const arrive=T.MathUtils.clamp((gather-delay)/.5,0,1), ease=1-Math.pow(1-arrive,3)
@@ -780,9 +762,9 @@ function decorations(lite) {
     knots.count=config.boxes*2
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return { boxes, baubles, update, frame(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,stream=false,turn=0) {
-    animateBalls(balls.count,spread,core,vortex,gather,settle,stream,turn)
-    animateBoxes(packageWrap.count,spread,core,vortex,gather,settle,stream,turn)
+  return { boxes, baubles, update, frame(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0) {
+    animateBalls(balls.count,spread,core,vortex,gather,settle,turn)
+    animateBoxes(packageWrap.count,spread,core,vortex,gather,settle,turn)
   } }
 }
 
@@ -867,7 +849,7 @@ export function makeTree(lite, config) {
     jewelry.baubles.visible=jewelry.boxes.visible=o.gather>0
     jewelry.baubles.scale.setScalar(1)
     jewelry.boxes.scale.setScalar(1)
-    jewelry.frame(1,burstCore,0,o.gather,o.settle,o.stream,o.turn)
+    jewelry.frame(1,burstCore,0,o.gather,o.settle,o.turn)
     // The topper drops from its close-up to the foot of the spiral, flies up it and lands on the tip.
     topper.group.visible=o.points>0
     const size=T.MathUtils.lerp(CLIMB_SIZE,previous.topperSize,o.finish)
@@ -899,7 +881,7 @@ export function makeTree(lite, config) {
     for(const points of dust()) {
       const u=points.material.uniforms
       u.spread.value=1;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
-      u.gather.value=o.gather;u.settle.value=o.settle;u.stream.value=o.stream?1:0;u.turn.value=o.turn
+      u.gather.value=o.gather;u.settle.value=o.settle;u.turn.value=o.turn
     }
   }
   function resetOpening() {
@@ -917,7 +899,7 @@ export function makeTree(lite, config) {
     }
     for(const points of new Set([particles,...dust()])) {
       const u=points.material.uniforms
-      u.gather.value=1;u.settle.value=SETTLE_OFF;u.stream.value=0;u.turn.value=0
+      u.gather.value=1;u.settle.value=SETTLE_OFF;u.turn.value=0
     }
   }
   update(config)
@@ -926,7 +908,7 @@ export function makeTree(lite, config) {
     frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1,opening=null}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
-      galaxy?.burst(opening?(opening.stream?0:1-Math.max(0,opening.settle)):spread)
+      galaxy?.burst(opening?1-Math.max(0,opening.settle):spread)
       galaxy?.frame({time,dt,audio,pixels,turn:!reduce && previous.rotate,assemble,reveal:opening?opening.reveal:1})
       if(opening) {
         openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},opening)

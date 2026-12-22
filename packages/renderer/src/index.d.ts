@@ -3,8 +3,6 @@ import type { TreeConfig } from '@tree/config'
 export type HandState = { x: number; y: number; present: boolean; gesture: 'idle' | 'open' | 'pinch' | 'fist' | string }
 export type WorldStatus = 'idle' | 'hover' | 'burst'
 
-export type OpeningPlan = 'ball' | 'trail'
-
 export interface WorldOptions {
   mode?: 'view' | 'preview'
   /** Upstream ?lite path: fewer particles, no bloom. */
@@ -24,12 +22,10 @@ export interface WorldOptions {
    */
   layout?: () => { top: number; bottom: number; elements?: Element[] } | null
   /**
-   * Play the opening (topper sketch → 星光漂浮 → tree; opening.js). Default true; it never
+   * Play the opening (topper sketch → drop and stardust ball → spiral climb that builds the tree; opening.js). Default true; it never
    * plays in preview mode, with reduced motion or with tree.assemble off.
    */
   opening?: boolean
-  /** ball: the stardust gathers into a ball first. trail: it flies in from the dark behind the topper. Default ball. */
-  openingPlan?: OpeningPlan
   /** Fires on the first frame after each opening (immediately when there is none). */
   onOpeningEnd?: () => void
 }
@@ -39,7 +35,7 @@ export interface World {
   apply(config: TreeConfig): void
   setMode(mode: 'tree' | 'float'): void
   /** Play the opening again from the black screen, also when tree.assemble is off. */
-  replayOpening(plan?: OpeningPlan): void
+  replayOpening(): void
   /** Jump to the end of the opening. */
   skipOpening(): void
   /** Stop or resume the render loop, e.g. while the canvas is scrolled out of view. */
