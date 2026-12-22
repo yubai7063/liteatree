@@ -11,7 +11,7 @@ import { burstCenterY, makeTree, startY, topperTop } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
-import { openingAt } from './opening'
+import { BALL_SIZE, openingAt } from './opening'
 
 const idleHand={current:{x:.5,y:.5,present:false,gesture:'idle'}}
 const silence={current:0}
@@ -285,6 +285,8 @@ export function createWorld(element, initialConfig, options={}) {
   // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
   const skipAssemble=reduce || options.mode==='preview' || !config.tree.assemble
   // Pages open with the topper sketch → 星光漂浮 → tree sequence (opening.js) instead. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
+  // openingPlan: which of OPENING_PLANS plays.
+  let openingPlan=options.openingPlan??'ball'
   let openingTime=!skipAssemble && options.opening!==false?0:null
   let assemble=skipAssemble || openingTime!==null?1:0
   let openingEnded=false, openingFrozen=false
@@ -386,7 +388,7 @@ export function createWorld(element, initialConfig, options={}) {
   let burstReach=0, burstScale=0
   const burstOnScreen=new T.Vector3()
   function sizeBurst() {
-    const reach=camera.position.distanceTo(burstCentre), scale=.9+.9*config.tree.burstSize
+    const reach=camera.position.distanceTo(burstCentre), scale=.9+.9*(openingTime===null?config.tree.burstSize:BALL_SIZE)
     if(Math.abs(reach-burstReach)<1e-4 && scale===burstScale)return
     burstReach=reach; burstScale=scale
     const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*camera.aspect
@@ -423,7 +425,7 @@ export function createWorld(element, initialConfig, options={}) {
     let opening=null
     if(openingTime!==null) {
       if(!openingFrozen)openingTime+=dt
-      opening=openingAt(openingTime,lite)
+      opening=openingAt(openingTime,lite,openingPlan)
       if(opening.done){opening=null;openingTime=null}
     }
     if(!opening)endOpening()
@@ -513,6 +515,10 @@ export function createWorld(element, initialConfig, options={}) {
   return {
     apply,
     setMode(next){ mode=next },
+    replayOpening(plan=openingPlan){
+      openingPlan=plan;openingTime=0;openingFrozen=openingEnded=false
+      assemble=1
+    },
     skipOpening(){ if(openingTime!==null)openingTime=Infinity },
     // Dev aid (not in index.d.ts): jump the opening to t seconds; freeze keeps it there for screenshots.
     seekOpening(t,freeze=false){ if(openingTime!==null){openingTime=t;openingFrozen=freeze} },

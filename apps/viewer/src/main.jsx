@@ -245,6 +245,8 @@ function App({ initialBoot }) {
   // True until the renderer reports the end of its opening; the page's controls stay hidden meanwhile.
   const [opening, setOpening] = useState(true)
   const [panel, setPanel] = useState(null)
+  // Temporary (2026-12-22): compare the two opening plans from the drawer. Kept in this browser only.
+  const [openingPlan, setOpeningPlan] = useState(() => localStorage.getItem('opening-plan') === 'trail' ? 'trail' : 'ball')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [saveState, setSaveState] = useState('idle')
   const [mode, setMode] = useState('tree')
@@ -298,6 +300,7 @@ function App({ initialBoot }) {
         resolveAsset: mediaUrl,
         layout: sceneLayout,
         opening: !params.has('preview'),
+        openingPlan,
         onOpeningEnd: () => setOpening(false),
       })
       world.current.setMode(mode)
@@ -484,6 +487,11 @@ function App({ initialBoot }) {
               onRetrySave={() => persist(pendingConfig.current ?? config)}
               onRemoveMedia={handleRemoveMedia}
               onClose={() => setDrawerOpen(false)}
+              opening={{
+                plan: openingPlan,
+                setPlan: plan => { localStorage.setItem('opening-plan', plan); setOpeningPlan(plan) },
+                replay: () => { setMode('tree'); setOpening(true); world.current?.replayOpening(openingPlan) },
+              }}
             />
           )}
         </>

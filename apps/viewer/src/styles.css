@@ -153,6 +153,8 @@ button svg{flex:none}
 .camera-toggle{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#132634;color:#e8d8b7;font-size:11px}
 
 .app[data-opening=true]{background:#000}
+/* Replayed from the drawer: it steps aside and comes back where it was. */
+.app[data-opening=true] .settings-drawer{visibility:hidden}
 .scene-shade,.topbar,.hero,.dock,.footer{transition:opacity 1.4s ease}
 .app[data-opening=true] :is(.scene-shade,.topbar,.hero,.dock,.footer){opacity:0}
 .app[data-opening=true] :is(.topbar,.hero,.dock,.footer),.app[data-opening=true] :is(.topbar,.hero,.dock,.footer) *{pointer-events:none!important}

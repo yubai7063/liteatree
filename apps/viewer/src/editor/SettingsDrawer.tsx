@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CloudSnow, Images, Music, Palette, TreePine, Type, X, type LucideIcon } from 'lucide-react'
 import type { TreeConfig } from '@tree/config'
-import { ScenePane, ThemePane, TreePane } from './LookPanes'
+import { ScenePane, ThemePane, TreePane, type OpeningCompare } from './LookPanes'
 import { MusicPane } from './MusicPane'
 import { PhotosPane } from './PhotosPane'
 import { TextPane } from './TextPane'
@@ -29,6 +29,7 @@ export function SettingsDrawer({
   onRetrySave,
   onRemoveMedia,
   onClose,
+  opening,
 }: {
   config: TreeConfig
   edit: (update: (c: TreeConfig) => TreeConfig) => void
@@ -36,6 +37,7 @@ export function SettingsDrawer({
   onRetrySave: () => void
   onRemoveMedia: (assetId: string) => void
   onClose: () => void
+  opening: OpeningCompare
 }) {
   const [tab, setTab] = useState<TabId>('theme')
   const paneRef = useRef<HTMLDivElement>(null)
@@ -88,7 +90,7 @@ export function SettingsDrawer({
         <div className="pane" id="drawer-pane" role="tabpanel" aria-labelledby={'tab-' + tab} ref={paneRef}>
           {tab === 'theme' && <ThemePane config={config} edit={edit} />}
           {tab === 'scene' && <ScenePane config={config} edit={edit} />}
-          {tab === 'tree' && <TreePane config={config} edit={edit} />}
+          {tab === 'tree' && <TreePane config={config} edit={edit} opening={opening} />}
           {tab === 'text' && <TextPane config={config} edit={edit} />}
           {tab === 'photos' && <PhotosPane config={config} edit={edit} onRemoved={onRemoveMedia} />}
           {tab === 'music' && <MusicPane config={config} edit={edit} onRemoved={onRemoveMedia} />}

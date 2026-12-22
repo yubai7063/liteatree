@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { THEMES, resolveConfig } from '@tree/config'
 import { makeTree } from './tree'
 import { treeSettings } from './scene'
-import { openingAt } from './opening'
+import { openingAt, openingLength } from './opening'
 
 const settings = (theme, overrides) => treeSettings(resolveConfig({ theme, ...overrides }), true)
 // One settled frame: intro done, no burst; floating is 星光漂浮, spread the hold-to-bloom burst.
@@ -97,7 +97,7 @@ describe('decorations in every theme', () => {
     expect(dust().length).toBeGreaterThan(0)
     for (const u of dust()) { expect(u.gather.value).toBeLessThan(1); expect(u.spread.value).toBe(1) }
     play(null)
-    for (const u of dust()) expect([u.gather.value, u.settle.value, u.spread.value]).toEqual([1, -1, 0])
+    for (const u of dust()) expect([u.gather.value, u.settle.value, u.spread.value]).toEqual([1, -9, 0])
   })
 
   it('auto-rotation off also stops the galaxy disc', () => {
@@ -159,5 +159,25 @@ describe('topper size', () => {
     expect(glow()).toBeGreaterThan(1)
     expect(glow()).toBeLessThan(2)
     expect(group().position.y - tip).toBeCloseTo(rest * 2)
+  })
+})
+
+describe('opening flight', () => {
+  it.each(['ball', 'trail'])('plan %s: the topper drops, climbs at 80% and lands at its configured size', plan => {
+    const tree = makeTree(true, settings('aurora-peaks', { tree: { topperSize: 1.5 } }))
+    const play = t => tree.frame({ time: 1, dt: 1 / 60, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1, opening: t === null ? null : openingAt(t, false, plan) })
+    const topper = () => tree.root.children[0].children.find(child => child.children.some(node => node.isPointLight))
+    const start = t => { for (let x = 0; x < 20; x += 0.01) if (openingAt(x, false, plan).climb > t) return x }
+    play(start(0))
+    expect(topper().position.y).toBeLessThan(-4)
+    expect(Math.hypot(topper().position.x, topper().position.z)).toBeGreaterThan(4)
+    expect(topper().scale.x).toBeCloseTo(0.8, 2)
+    play(start(0.5))
+    expect(topper().scale.x).toBeCloseTo(0.8, 2)
+    play(openingLength(false, plan) - 0.01)
+    const landed = topper().position.clone()
+    expect(topper().scale.x).toBeCloseTo(1.5)
+    play(null)
+    expect(topper().position.distanceTo(landed)).toBeLessThan(0.01)
   })
 })
