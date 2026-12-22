@@ -22,8 +22,7 @@ export function treeSettings(config, lite) {
   const { tree, decor }=config
   return {
     particles:lite?Math.round(tree.particles/4):tree.particles,
-    // Strands follow the same budget; touch devices stop at 24000 (as snowCount caps the snow).
-    strands:lite?Math.round(tree.strands/4):touch?Math.min(24000,tree.strands):tree.strands,
+    strands:lite?Math.round(tree.strands/4):tree.strands,
     boxes:lite?Math.round(decor.boxes*80/220):decor.boxes,
     bells:lite?Math.round(decor.bells*80/220):decor.bells,
     primary:tree.primary, accent:tree.accent,
@@ -37,13 +36,11 @@ export function treeSettings(config, lite) {
   }
 }
 // Snow 0..0.5 is the version 1 range (up to 2000 flakes); above that it climbs to 16000 with flakes up to 40%
-// larger, so a blizzard reads as one. Device tiers cap the count:
-// lite keeps the upstream ratio (570 per 2000) up to 2500, touch devices stop at 6000.
-const touch=typeof matchMedia==='function' && matchMedia('(pointer: coarse)').matches
+// larger, so a blizzard reads as one. Lite keeps the upstream ratio (570 per 2000) up to 2500.
 function snowCount(config,lite) {
   const s=config.weather.snow
   const full=s<=.5 ? s*4000 : T.MathUtils.lerp(2000,16000,(s-.5)/.5)
-  return Math.round(lite ? Math.min(2500,full*570/2000) : touch ? Math.min(6000,full) : full)
+  return Math.round(lite ? Math.min(2500,full*570/2000) : full)
 }
 
 const TAU=Math.PI*2
@@ -237,7 +234,7 @@ function snowfall(count,scale=1) {
  */
 export function createWorld(element, initialConfig, options={}) {
   const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null,
-    onOpeningEnd=()=>{} }=options
+    onOpeningEnd=()=>{}, preload=false, autoStart=true, onProgress=()=>{}, onReady=()=>{} }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -308,10 +305,10 @@ export function createWorld(element, initialConfig, options={}) {
   }
   const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
-  const gallery=makeGallery(reduce,renderer,{kind:lite?'lite':touch?'touch':'full',look:()=>config.tree,centerY:burstCenterY})
+  const gallery=makeGallery(reduce,renderer,{kind:lite?'lite':'full',look:()=>config.tree,centerY:burstCenterY})
   tree.root.add(gallery.root)
   let snow=snowfall(snowCount(config,lite),snowScale(config))
-  const burstPoints=topperBurst(lite?450:touch?1000:2000)
+  const burstPoints=topperBurst(lite?450:2000)
   const field=ground()
   scene.add(tree.root,snow,field.group,burstPoints)
   const hemisphere=new T.HemisphereLight('#b0e2f4','#323b36',1.23)
@@ -363,7 +360,12 @@ export function createWorld(element, initialConfig, options={}) {
   // Seconds since the topper burst (opening.js): -1 before it fires, counts on past the opening until the sparks die.
   let burstClock=-1
   const realBurstStart=burstStart(lite)
-  let openingEnded=false, openingFrozen=false
+  let openingEnded=false, openingFrozen=false, preloading=Boolean(preload), warmupDone=!preload, startRequested=Boolean(autoStart)
+  function releasePreload() {
+    if(!preloading || !warmupDone || !startRequested || disposed)return
+    preloading=false
+    prev=null
+  }
   function endOpening() {
     if(openingEnded)return
     openingEnded=true
@@ -479,8 +481,16 @@ export function createWorld(element, initialConfig, options={}) {
     burstRadius=Math.max(burstCore,Math.min(Math.min(9.8,halfWidth*1.15,halfHeight*.85)*scale,coreRoom*room.shell))
   }
   const observer=new ResizeObserver(resize)
+  const observed=new Set()
+  function observeLayout() {
+    for(const node of layout()?.elements??[]) {
+      if(observed.has(node))continue
+      observed.add(node)
+      observer.observe(node)
+    }
+  }
   observer.observe(element)
-  for(const node of layout()?.elements??[])observer.observe(node)
+  observeLayout()
   // Mobile browser toolbars change the visible height without resizing any element.
   window.visualViewport?.addEventListener('resize',resize)
   resize()
@@ -488,6 +498,7 @@ export function createWorld(element, initialConfig, options={}) {
   function tick(now) {
     if(disposed)return
     frameId=requestAnimationFrame(tick)
+    if(preloading)return
     const dt=prev===null?1/60:Math.min(.14,Math.max(0,(now-prev)/1000))
     prev=now
     if(!reduce)time+=dt
@@ -575,6 +586,33 @@ export function createWorld(element, initialConfig, options={}) {
     else gallery.update(photos(next))
   }
   setPhotos(config)
+  if(preloading) {
+    const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+    ;(async()=>{
+      onProgress(.45)
+      await nextFrame()
+      if(disposed)return
+      try {
+        renderer.compile(sky.scene,sky.camera)
+        renderer.compile(scene,camera)
+        if(composer)composer.render(0)
+        else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
+      } catch {}
+      if(disposed)return
+      onProgress(.65)
+      await gallery.whenReady(p=>{ if(!disposed)onProgress(.65+p*.35) }, 6000)
+      if(disposed)return
+      await nextFrame()
+      if(disposed)return
+      onProgress(1)
+      warmupDone=true
+      onReady()
+      releasePreload()
+    })()
+  } else {
+    onProgress(1)
+    onReady()
+  }
 
   function apply(next) {
     const previous=config
@@ -605,6 +643,12 @@ export function createWorld(element, initialConfig, options={}) {
   return {
     apply,
     setMode(next){ mode=next },
+    start(){
+      observeLayout()
+      resize()
+      startRequested=true
+      releasePreload()
+    },
     replayOpening(){
       openingTime=0;openingFrozen=openingEnded=false
       assemble=1;burstClock=-1

@@ -169,6 +169,17 @@ button svg{flex:none}
 .gate-form input[aria-invalid=true]{border-bottom-color:#e08a7a99}
 .gate-form input:disabled{opacity:.55}
 .gate-error{min-height:1.5em;margin:0;color:var(--berry);font-size:12px;letter-spacing:.08em}
+.gate-loader{display:grid;gap:8px;width:100%;margin-top:6px}
+.gate-loader-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:rgba(232,212,173,.72);font-size:11px;letter-spacing:.12em}
+
+/* Preload screen: pure black backdrop matching the opening's first frame, fades cleanly into the 3D reveal */
+.scene-loader{position:fixed;inset:0;z-index:18;display:grid;place-items:center;background:#000;transition:opacity .55s ease;pointer-events:auto}
+.scene-loader.is-leaving{opacity:0;pointer-events:none}
+.scene-loader-inner{display:grid;justify-items:center;gap:14px;width:min(240px,70vw)}
+.scene-loader-label{color:#e8d4ad;font-size:12px;letter-spacing:.26em;text-indent:.26em;opacity:.88}
+.scene-loader-track{width:100%;height:1px;background:rgba(238,201,153,.18);overflow:hidden;border-radius:1px}
+.scene-loader-bar{display:block;width:100%;height:100%;transform-origin:left center;background:linear-gradient(90deg,rgba(238,201,153,.45),#f6dca8);transition:transform .26s cubic-bezier(.22,1,.36,1)}
+.scene-loader-pct{color:rgba(186,201,206,.68);font:500 11px/1 "DM Sans",sans-serif;letter-spacing:.14em;font-variant-numeric:tabular-nums}
 
 /* Skip link during the opening */
 .opening-skip{position:absolute;z-index:8;right:max(24px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:6px 4px;border:0;background:none;color:var(--mist);font-size:12px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:3px;cursor:pointer;animation:appear .8s ease 1s both}

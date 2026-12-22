@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Aperture, CircleHelp, Hand, Images, Mouse, Music2, Pause, SlidersHorizontal, Sparkles, TreePine, Upload, X } from 'lucide-react'
 import { safeResolveConfig } from '@tree/config'
@@ -6,13 +6,13 @@ import '@tree/ui/tokens.css'
 import './styles.css'
 import { api, ApiError, upload } from './api'
 import { useSound } from './sound'
-import { HandController } from './hand'
 import { Gate } from './gate'
 import { Title } from './title'
 import { countdown, elapsed } from './countdown'
-import { PhotoViewer } from './photo-viewer'
-import { SettingsDrawer } from './editor/SettingsDrawer'
-import { ImageError, processPhoto } from './editor/image'
+
+const HandController = lazy(() => import('./hand').then(m => ({ default: m.HandController })))
+const PhotoViewer = lazy(() => import('./photo-viewer').then(m => ({ default: m.PhotoViewer })))
+const SettingsDrawer = lazy(() => import('./editor/SettingsDrawer').then(m => ({ default: m.SettingsDrawer })))
 
 const params = new URLSearchParams(location.search)
 const emptyHand = { x: 0.5, y: 0.5, present: false, gesture: 'idle' }
@@ -151,8 +151,11 @@ function Gallery({ photos, open, onConfigUpdate }) {
     accepted.forEach((file, idx) => {
       queue.current = queue.current.then(async () => {
         setBusy(`正在处理第 ${idx + 1}/${accepted.length} 张…`)
+        let ImageErrorCtor = null
         try {
-          const { thumb, large, ext } = await processPhoto(file)
+          const imgMod = await import('./editor/image')
+          ImageErrorCtor = imgMod.ImageError
+          const { thumb, large, ext } = await imgMod.processPhoto(file)
           const form = new FormData()
           form.set('thumb', thumb, `thumb.${ext}`)
           form.set('large', large, `large.${ext}`)
@@ -162,7 +165,7 @@ function Gallery({ photos, open, onConfigUpdate }) {
           const saved = await api('/api/photos', { method: 'POST', json: { assetId: uploaded.assetId, caption: '' } })
           onConfigUpdate(safeResolveConfig(saved.config).config)
         } catch (err) {
-          const why = err instanceof ImageError
+          const why = (ImageErrorCtor && err instanceof ImageErrorCtor)
             ? '浏览器无法读取该图片，请换一张再试'
             : err instanceof ApiError && err.code === 'photo_limit_exceeded'
               ? `相册已达 ${MAX_PHOTOS} 张上限`
@@ -254,6 +257,14 @@ function App({ initialBoot }) {
   const [error, setError] = useState(false)
   const [trackIndex, setTrackIndex] = useState(0)
   const [photoIndex, setPhotoIndex] = useState(null)
+  const shouldPreload = !params.has('preview')
+  const [engineReady, setEngineReady] = useState(false)
+  const [worldReady, setWorldReady] = useState(!shouldPreload)
+  const [loadProgress, setLoadProgress] = useState(shouldPreload ? 0.08 : 1)
+  const [loaderState, setLoaderState] = useState(shouldPreload && !initialBoot.locked ? 'loading' : 'gone')
+  const loaderTimer = useRef(null)
+  const gateRef = useRef(gate)
+  gateRef.current = gate
 
   const view = useRef(null), world = useRef(null), hand = useRef(emptyHand), level = useRef(0)
   const latestConfig = useRef(config)
@@ -279,15 +290,37 @@ function App({ initialBoot }) {
     document.title = (locked ? initialBoot.intro?.pageTitle : text.pageTitle) || 'Merry Christmas'
   }, [locked, text.pageTitle])
 
+  // Start fetching the 3D renderer immediately (even behind the password gate) so unlock feels instant.
   useEffect(() => {
-    if (!locked) loadScene().catch(() => {})
-  }, [locked])
-
-  useEffect(() => {
-    if (!revealing || locked) return
     let cancelled = false
+    loadScene().then(() => {
+      if (cancelled) return
+      setEngineReady(true)
+      if (shouldPreload) setLoadProgress(prev => Math.max(prev, 0.35))
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [shouldPreload])
+
+  useEffect(() => () => clearTimeout(loaderTimer.current), [])
+
+  // Mount and warm up the 3D world as soon as unlocked (even while the password gate is still fading out).
+  useEffect(() => {
+    if (locked) return
+    let cancelled = false
+    const bump = value => setLoadProgress(prev => Math.max(prev, Math.min(1, value)))
+    const showStandaloneLoader = shouldPreload && !gateRef.current
+    if (shouldPreload) {
+      clearTimeout(loaderTimer.current)
+      setWorldReady(false)
+      if (showStandaloneLoader) setLoaderState('loading')
+      bump(0.12)
+    } else {
+      setWorldReady(true)
+    }
     loadScene().then(({ createWorld }) => {
       if (cancelled || !view.current) return
+      setEngineReady(true)
+      if (shouldPreload) bump(0.35)
       world.current = createWorld(view.current, latestConfig.current, {
         mode: 'view',
         lite,
@@ -298,22 +331,44 @@ function App({ initialBoot }) {
         resolveAsset: mediaUrl,
         layout: sceneLayout,
         opening: !params.has('preview'),
+        preload: shouldPreload,
+        autoStart: !gateRef.current,
+        onProgress: p => {
+          if (!cancelled && shouldPreload) bump(0.35 + p * 0.65)
+        },
+        onReady: () => {
+          if (cancelled) return
+          bump(1)
+          setWorldReady(true)
+          if (!showStandaloneLoader) return
+          setLoaderState('leaving')
+          const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+          loaderTimer.current = setTimeout(() => setLoaderState('gone'), reduce ? 0 : 560)
+        },
         onOpeningEnd: () => setOpening(false),
       })
       world.current.setMode(mode)
+      if (!gateRef.current) world.current.start()
       if (import.meta.env.DEV) window.__world = world.current
     }).catch(err => {
       if (cancelled) return
       console.error(err)
       setError(true)
+      setWorldReady(true)
       setOpening(false)
+      setLoaderState('gone')
     })
     return () => {
       cancelled = true
+      clearTimeout(loaderTimer.current)
       world.current?.dispose()
       world.current = null
     }
-  }, [revealing, locked, lite])
+  }, [locked, lite, shouldPreload])
+
+  useEffect(() => {
+    if (revealing && !locked) world.current?.start()
+  }, [revealing, locked])
 
   useEffect(() => {
     if (!locked) world.current?.apply(config)
@@ -455,20 +510,26 @@ function App({ initialBoot }) {
             </div>
             <button className="help-button" onClick={() => setPanel('help')}><CircleHelp size={17} /><span>操作指南</span></button>
           </footer>
-          {tracking && <HandController currentHand={hand} onStatus={setCameraStatus} />}
+          {tracking && (
+            <Suspense fallback={null}>
+              <HandController currentHand={hand} onStatus={setCameraStatus} />
+            </Suspense>
+          )}
           {error && (
             <div className="world-error" role="alert">
               <Aperture size={21} /> 当前设备无法打开 3D 场景。请检查浏览器的 WebGL 支持。<a href="?lite">试用轻量模式</a>
             </div>
           )}
           {photoIndex !== null && photos[photoIndex] && (
-            <PhotoViewer
-              photos={photos}
-              index={photoIndex}
-              setIndex={setPhotoIndex}
-              close={() => setPhotoIndex(null)}
-              mediaUrl={mediaUrl}
-            />
+            <Suspense fallback={null}>
+              <PhotoViewer
+                photos={photos}
+                index={photoIndex}
+                setIndex={setPhotoIndex}
+                close={() => setPhotoIndex(null)}
+                mediaUrl={mediaUrl}
+              />
+            </Suspense>
           )}
           {panel && (
             <Panel key={panel} kind={panel} close={() => setPanel(null)}>
@@ -477,20 +538,46 @@ function App({ initialBoot }) {
             </Panel>
           )}
           {canEdit && drawerOpen && (
-            <SettingsDrawer
-              config={config}
-              edit={edit}
-              saveState={saveState}
-              onRetrySave={() => persist(pendingConfig.current ?? config)}
-              onRemoveMedia={handleRemoveMedia}
-              onClose={() => setDrawerOpen(false)}
-              onReplayOpening={() => { setMode('tree'); setOpening(true); world.current?.replayOpening() }}
-            />
+            <Suspense fallback={null}>
+              <SettingsDrawer
+                config={config}
+                edit={edit}
+                saveState={saveState}
+                onRetrySave={() => persist(pendingConfig.current ?? config)}
+                onRemoveMedia={handleRemoveMedia}
+                onClose={() => setDrawerOpen(false)}
+                onReplayOpening={() => { setMode('tree'); setOpening(true); world.current?.replayOpening() }}
+              />
+            </Suspense>
           )}
         </>
       )}
-      {gate && <Gate onSubmitPassword={handleSubmitPassword} onDone={() => { setGate(false); setRevealing(true) }} />}
-      {revealing && opening && !error && (
+      {revealing && !locked && loaderState !== 'gone' && (
+        <div
+          className={'scene-loader' + (loaderState === 'leaving' ? ' is-leaving' : '')}
+          role="status"
+          aria-live="polite"
+          aria-label="正在点亮星光"
+        >
+          <div className="scene-loader-inner">
+            <span className="scene-loader-label">正在点亮星光</span>
+            <div className="scene-loader-track" aria-hidden="true">
+              <span className="scene-loader-bar" style={{ transform: `scaleX(${loadProgress})` }} />
+            </div>
+            <span className="scene-loader-pct">{Math.round(loadProgress * 100)}%</span>
+          </div>
+        </div>
+      )}
+      {gate && (
+        <Gate
+          onSubmitPassword={handleSubmitPassword}
+          onDone={() => { setGate(false); setRevealing(true) }}
+          progress={loadProgress}
+          engineReady={engineReady}
+          ready={worldReady}
+        />
+      )}
+      {revealing && opening && loaderState !== 'loading' && !error && (
         <button type="button" className="opening-skip" onClick={() => world.current?.skipOpening()}>跳过</button>
       )}
     </div>

@@ -145,6 +145,41 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   let anchorRadius = .1
   let holdClock = 0
   let nextPosition = 0
+  let pendingLoads = 0, totalLoads = 0
+  const readyWaiters = new Set()
+  const progressListeners = new Set()
+  function notifyLoad() {
+    const ratio = totalLoads > 0 ? Math.min(1, (totalLoads - pendingLoads) / totalLoads) : 1
+    for (const fn of progressListeners) fn(ratio)
+    if (pendingLoads === 0) {
+      for (const resolve of readyWaiters) resolve()
+      readyWaiters.clear()
+    }
+  }
+  function whenReady(onProgress, timeoutMs = 6000) {
+    if (pendingLoads === 0) {
+      onProgress?.(1)
+      return Promise.resolve()
+    }
+    if (onProgress) {
+      const ratio = totalLoads > 0 ? Math.min(1, (totalLoads - pendingLoads) / totalLoads) : 0
+      onProgress(ratio)
+      progressListeners.add(onProgress)
+    }
+    return new Promise(resolve => {
+      let done = false
+      const finish = () => {
+        if (done) return
+        done = true
+        clearTimeout(timer)
+        readyWaiters.delete(finish)
+        if (onProgress) progressListeners.delete(onProgress)
+        resolve()
+      }
+      const timer = setTimeout(finish, timeoutMs)
+      readyWaiters.add(finish)
+    })
+  }
   let strays = null, warmed = 0
 
   // The frames share their materials, so a card fades on copies of its own and gets the shared ones back after.
@@ -226,9 +261,19 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
       root.add(group)
       const card = {...frame, hit, group, home, index, angle, id: item.id, flipTime: 1, focus: 0, rank: 0, enter: 1, faded: null}
       cards.set(item.id, card)
+      totalLoads++
+      pendingLoads++
+      let settled = false
+      const doneLoading = () => {
+        if (settled) return
+        settled = true
+        pendingLoads = Math.max(0, pendingLoads - 1)
+        notifyLoad()
+      }
       loader.load(item.url, texture => {
         if (cards.get(item.id) !== card) {
           texture.dispose()
+          doneLoading()
           return
         }
         texture.colorSpace = T.SRGBColorSpace
@@ -245,7 +290,8 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
         card.art.material.map = texture
         card.art.material.needsUpdate = true
         strays?.paint(card.rank, texture.image)
-      }, undefined, () => {})
+        doneLoading()
+      }, undefined, doneLoading)
     }
     hitTargets = [...cards.values()].map(card => card.hit)
     // They enter from the foot of the tree up, around it.
@@ -439,8 +485,11 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   }
 
   return {
-    root, update, frame, tap, hitTest,
+    root, update, frame, tap, hitTest, whenReady,
     dispose() {
+      pendingLoads = 0
+      notifyLoad()
+      progressListeners.clear()
       update([])
       frameModel.dispose()
       hitPlane.dispose()

@@ -28,12 +28,22 @@ export interface WorldOptions {
   opening?: boolean
   /** Fires on the first frame after each opening (immediately when there is none). */
   onOpeningEnd?: () => void
+  /** Precompile shaders and wait for initial gallery textures before starting the opening animation. */
+  preload?: boolean
+  /** Start playing automatically once preload finishes (default true). Set false to hold until world.start(). */
+  autoStart?: boolean
+  /** Reports preload progress (0..1) while preload is true. */
+  onProgress?: (progress: number) => void
+  /** Fires once preload/warmup completes. */
+  onReady?: () => void
 }
 
 export interface World {
   /** Apply a new resolved config. Colours update in place; counts rebuild what they need. */
   apply(config: TreeConfig): void
   setMode(mode: 'tree' | 'float'): void
+  /** Release a held preload so the opening animation begins from frame 0. */
+  start(): void
   /** Play the opening again from the black screen, also when tree.assemble is off. */
   replayOpening(): void
   /** Jump to the end of the opening. */
