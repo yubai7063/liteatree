@@ -127,3 +127,19 @@ describe('鎏金星河 strands', () => {
     expect(points.material.uniforms.fade.value).toBeCloseTo(0.25)
   })
 })
+
+describe('topper sketch', () => {
+  it.each([['orbit', 3], ['star', 1]])('%s sketches %i outline(s) and removes them after the opening', (topper, count) => {
+    const tree = makeTree(true, settings('galaxy-dream', { tree: { topper } }))
+    const sketches = () => {
+      let found = 0
+      tree.root.traverse(node => { if (node.isPoints && node.geometry.getAttribute('order')) found++ })
+      return found
+    }
+    const play = opening => tree.frame({ time: 1, dt: 1 / 60, spread: 0, floating: 0, audio: 0, pixels: 1, reduce: false, assemble: 1, opening })
+    play(openingAt(3))
+    expect(sketches()).toBe(count)
+    play(null)
+    expect(sketches()).toBe(0)
+  })
+})

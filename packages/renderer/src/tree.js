@@ -405,7 +405,7 @@ const topperY=startY+height+.57
 // Opening sketch of a topper: its outline points light up one by one (lit 0..1), then a line traces
 // from point to point around the outline (trace 0..1). fade dims both as the solid topper takes over.
 const sketchVertex=`
-  uniform float lit; uniform float pixels; uniform float time;
+  uniform float lit; uniform float pixels; uniform float time; uniform float dotScale;
   attribute float order;
   varying float vAlpha; varying float vFlare;
   void main(){
@@ -414,7 +414,7 @@ const sketchVertex=`
     vAlpha=on;
     vec4 mv=modelViewMatrix*vec4(position,1.);
     float twinkle=.88+.12*sin(time*3.1+order*23.);
-    gl_PointSize=clamp((14.+vFlare*22.)*twinkle*pixels*35./max(1.,-mv.z),1.,90.);
+    gl_PointSize=clamp((14.+vFlare*22.)*dotScale*twinkle*pixels*35./max(1.,-mv.z),1.,90.);
     gl_Position=projectionMatrix*mv;
   }
 `
@@ -433,13 +433,14 @@ const sketchFragment=`
     #include <colorspace_fragment>
   }
 `
-function topperSketch(outline, tint) {
+// dotScale: size of the key points. points: the key points, when the line follows a finer outline than they mark. comet: a spark leads the line.
+function topperSketch({outline,points:keys=outline,dotScale=1,comet=false}, tint) {
   const group=new T.Group()
-  const n=outline.length
+  const n=outline.length, k=keys.length
   const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(outline.flat(),3))
-  geometry.setAttribute('order',new T.Float32BufferAttribute(outline.map((_,i)=>i/Math.max(1,n-1)),1))
-  const pointMaterial=new T.ShaderMaterial({ uniforms:{lit:{value:0},pixels:{value:1},time:{value:0},fade:{value:1},tint:{value:tint.clone()}},
+  geometry.setAttribute('position',new T.Float32BufferAttribute(keys.flat(),3))
+  geometry.setAttribute('order',new T.Float32BufferAttribute(keys.map((_,i)=>i/Math.max(1,k-1)),1))
+  const pointMaterial=new T.ShaderMaterial({ uniforms:{lit:{value:0},dotScale:{value:dotScale},pixels:{value:1},time:{value:0},fade:{value:1},tint:{value:tint.clone()}},
     vertexShader:sketchVertex, fragmentShader:sketchFragment, transparent:true, blending:T.AdditiveBlending, depthWrite:false, toneMapped:false })
   const points=new T.Points(geometry,pointMaterial)
   points.frustumCulled=false
@@ -450,6 +451,8 @@ function topperSketch(outline, tint) {
   const line=new T.Mesh(new T.TubeGeometry(path,segments,.016,4,false),lineMaterial)
   line.frustumCulled=false
   group.add(line,points)
+  const head=comet?makePoints([{position:[0,0,0],color:tint.toArray(),seed:.2,size:30,kind:.9}]):null
+  if(head)group.add(head)
   return {
     group,
     frame({lit,trace,fade,time,pixels}) {
@@ -459,6 +462,13 @@ function topperSketch(outline, tint) {
       u.lit.value=lit;u.fade.value=fade;u.time.value=time;u.pixels.value=pixels
       line.geometry.setDrawRange(0,Math.floor(trace*segments)*4*6)
       lineMaterial.opacity=fade
+      if(head) {
+        head.visible=trace>0 && trace<1
+        path.getPointAt(trace,head.position)
+        const h=head.material.uniforms
+        h.time.value=time;h.pixels.value=pixels
+        h.fade.value=fade*T.MathUtils.smoothstep(trace,0,.08)*(1-T.MathUtils.smoothstep(trace,.9,1))
+      }
     },
   }
 }
@@ -481,21 +491,28 @@ function orbit() {
   })
   const lamp=new T.PointLight('#cfe0ff',10,12,2)
   group.add(mesh,glow,lamp)
-  // The opening traces the largest ring in place.
-  const tips=Array.from({length:18},(_,i)=>[Math.cos(i*TAU/18)*ORBIT_RINGS[0][0],0,Math.sin(i*TAU/18)*ORBIT_RINGS[0][0]])
-  return { group,glow,lamp,tips,tint:color('#d6e6ff').multiplyScalar(1.3),sketch:null,sketchParent:rings[0],
-    pose(time,sway) { rings.forEach((ring,i)=>{ring.rotation.y=time*(.6+i*.25)*(i%2?-1:1)*sway}) },
+  // The opening sketches every ring in place, one shortly after another and in alternating directions.
+  const circle=(r,n,turn,start)=>Array.from({length:n},(_,i)=>{const a=start+turn*i*TAU/n;return [Math.cos(a)*r,0,Math.sin(a)*r]})
+  const sketches=ORBIT_RINGS.map(([r],i)=>{
+    const turn=i%2?-1:1, start=i*TAU/3
+    return { parent:rings[i], outline:circle(r,72,turn,start), points:circle(r,12,turn,start), dotScale:.78, comet:true, delay:i*.2, length:.6 }
+  })
+  return { group,glow,lamp,sketches,tint:color('#d6e6ff').multiplyScalar(1.3),sketch:null,
+    // The rings turn at a steady pace from the first frame, so nothing has to start moving mid-opening.
+    pose(time) { rings.forEach((ring,i)=>{ring.rotation.y=time*(.6+i*.25)*(i%2?-1:1)}) },
     setBody(amount) {
       material.visible=amount>.001
       material.opacity=.85*amount
-      glow.material.uniforms.fade.value=amount
+      // The core flares a little as it lights up, then settles.
+      glow.material.uniforms.fade.value=amount*(1+.6*Math.sin(amount*Math.PI))
     },
   }
 }
 
 function makeTopper(type, introDissolve) { return type==='orbit'?orbit():star(type,introDissolve) }
 
-// pose: turn the topper; sway 0..1 weights the motion (0 faces the camera). setBody 0..1 fades the solid topper in
+// sketches: outlines the opening draws, each on its parent; delay and length place it within the shared phase.
+// pose: turn the topper; sway 0..1 weights a star's swing (0 faces the camera). setBody 0..1 fades the solid topper in
 // for the opening; 1 is its normal state.
 function star(type='star', introDissolve) {
   const look=TOPPERS[type]??TOPPERS.star
@@ -525,7 +542,7 @@ function star(type='star', introDissolve) {
   const lamp=new T.PointLight(look.lamp,13,12,2)
   group.add(mesh,glow,lamp)
   // The opening's sketch (topperSketch) is built on demand and removed once the opening ends.
-  return { group,glow,lamp,tips,tint:color(look.highlight).multiplyScalar(1.6),sketch:null,sketchParent:mesh,
+  return { group,glow,lamp,sketches:[{parent:mesh,outline:tips,delay:0,length:1}],tint:color(look.highlight).multiplyScalar(1.6),sketch:null,
     pose(time,sway) {
       mesh.rotation.y=Math.sin(time*.54)*.7*sway
       mesh.rotation.z=Math.sin(time*.61)*.085*sway
@@ -803,15 +820,23 @@ export function makeTree(lite, config) {
     topper.group.visible=o.points>0
     topper.group.position.y=topperHeight(topperY,1-T.MathUtils.smoothstep(o.settle,.3,1))
     // Face the camera while the outline is drawn; the usual sway eases in as the stardust gathers.
-    topper.pose(time,reduce?0:o.gather)
+    topper.pose(reduce?0:time,o.gather)
     topper.group.scale.setScalar(o.topperScale*(1+audio*.19))
     topper.setBody(o.body)
     topper.lamp.intensity=(3+audio*12)*o.body
     if(!topper.sketch && o.sketch>0) {
-      topper.sketch=topperSketch(topper.tips,topper.tint)
-      topper.sketchParent.add(topper.sketch.group)
+      topper.sketch=topper.sketches.map(part=>{
+        const sketch=topperSketch(part,topper.tint)
+        part.parent.add(sketch.group)
+        return {...part,...sketch}
+      })
     }
-    topper.sketch?.frame({lit:o.points,trace:o.trace,fade:o.sketch,time,pixels})
+    for(const part of topper.sketch??[]) {
+      const local=x=>T.MathUtils.clamp((x-part.delay)/part.length,0,1)
+      // Staggered parts ease in and out of their line; a single outline keeps its steady pace.
+      const trace=local(o.trace)
+      part.frame({lit:local(o.points),trace:part.comet?T.MathUtils.smoothstep(trace,0,1):trace,fade:o.sketch,time,pixels})
+    }
     for(const points of [...dust(),bulbs.points,topper.glow]) {
       const u=points.material.uniforms
       u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=1
@@ -828,8 +853,10 @@ export function makeTree(lite, config) {
     bulbs.grow(1)
     topper.setBody(1)
     if(topper.sketch) {
-      topper.sketchParent.remove(topper.sketch.group)
-      topper.sketch.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
+      for(const {parent,group} of topper.sketch) {
+        parent.remove(group)
+        group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
+      }
       topper.sketch=null
     }
     for(const points of new Set([particles,...dust()])) {
@@ -869,7 +896,7 @@ export function makeTree(lite, config) {
       jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
       topper.group.position.y=topperHeight(topperY,spread)
-      topper.pose(time,reduce?0:1)
+      topper.pose(reduce?0:time,1)
       topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
       topper.lamp.intensity=(3+audio*12)*bodyReveal
       for(const points of [...dust(),bulbs.points,topper.glow]) {
