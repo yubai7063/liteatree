@@ -118,6 +118,23 @@
 .editor .pw{position:relative;flex:1}
 .editor .pw .input{padding-right:46px}
 .editor .pw button{position:absolute;right:4px;top:4px;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--mist);display:grid;place-items:center}
+
+/* Presets */
+.editor .preset-form{display:grid;gap:12px}
+.editor .preset-input-row{display:flex;gap:8px;align-items:stretch}
+.editor .preset-input-row .input{flex:1;min-width:0}
+.editor .preset-input-row .btn{flex:none;white-space:nowrap}
+.editor .preset-list{display:grid;gap:10px}
+.editor .preset-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px;padding:12px 14px;border-radius:var(--radius);background:var(--night-1);border:1px solid var(--line);transition:border-color .18s}
+.editor .preset-item.is-active{border-color:var(--gold);background:var(--night-3)}
+.editor .preset-main{display:grid;gap:4px;min-width:0}
+.editor .preset-head{display:flex;align-items:center;gap:8px;min-width:0}
+.editor .preset-name{font-size:14px;font-weight:600;color:var(--snow);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.editor .preset-meta{font-size:12px;color:var(--mist)}
+.editor .preset-actions{display:flex;align-items:center;gap:6px}
+.editor .preset-del{padding:0 8px}
+.editor .preset-confirm{grid-column:1 / -1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:8px;background:var(--berry-dim);color:#ffc2c2;font-size:12px}
+.editor .preset-confirm span{flex:1;min-width:120px}
 .editor .pw button:hover{color:var(--snow);background:var(--night-3)}
 .editor .store{display:grid;gap:10px}
 .editor .legend{display:flex;gap:16px;font-size:12px;color:var(--mist)}

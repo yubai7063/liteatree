@@ -5,10 +5,20 @@ import { resolveConfig, safeResolveConfig, TreeConfigSchema, type TreeConfig } f
 import { sha256 } from './crypto'
 
 export const MAX_PHOTOS = 50
+export const MAX_PRESETS = 50
+export const MAX_PRESET_NAME = 40
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type MediaSize = 'thumb' | 'large' | 'audio'
 export type AccessRole = 'admin' | 'guest'
+
+export interface ConfigPreset {
+  id: string
+  name: string
+  config: TreeConfig
+  createdAt: string
+  updatedAt: string
+}
 
 export interface SiteAccess {
   /** Full access: can view tree, open decoration drawer, edit config, and manage media. */
@@ -24,6 +34,7 @@ export interface SiteAccess {
 export class LocalStore {
   readonly mediaDir: string
   readonly configPath: string
+  readonly presetsPath: string
   readonly sitePath: string
   readonly secretPath: string
   private writeQueue: Promise<unknown> = Promise.resolve()
@@ -32,6 +43,7 @@ export class LocalStore {
   constructor(readonly dataDir: string) {
     this.mediaDir = join(dataDir, 'media')
     this.configPath = join(dataDir, 'config.json')
+    this.presetsPath = join(dataDir, 'presets.json')
     this.sitePath = join(dataDir, 'site.json')
     this.secretPath = join(dataDir, '.secret')
   }
@@ -127,6 +139,93 @@ export class LocalStore {
       })
       await atomicWrite(this.configPath, JSON.stringify(next, null, 2) + '\n')
       return next
+    })
+    this.writeQueue = task.catch(() => {})
+    return task
+  }
+
+  /** Reads saved configuration presets from presets.json, newest first. */
+  async readPresets(): Promise<ConfigPreset[]> {
+    try {
+      const raw = await readFile(this.presetsPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return []
+      const items: ConfigPreset[] = []
+      for (const item of parsed) {
+        if (!item || typeof item !== 'object') continue
+        const id = typeof item.id === 'string' ? item.id : ''
+        const name = typeof item.name === 'string' ? item.name.trim() : ''
+        if (!UUID_RE.test(id) || !name) continue
+        const createdAt = typeof item.createdAt === 'string' ? item.createdAt : new Date(0).toISOString()
+        const updatedAt = typeof item.updatedAt === 'string' ? item.updatedAt : createdAt
+        const { config } = safeResolveConfig(item.config)
+        items.push({ id, name: name.slice(0, MAX_PRESET_NAME), config, createdAt, updatedAt })
+      }
+      return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    } catch {
+      return []
+    }
+  }
+
+  /** Saves a named configuration preset (either the provided config or the current config on disk). */
+  savePreset(name: string, input?: unknown, now = new Date()): Promise<{ preset: ConfigPreset; presets: ConfigPreset[] }> {
+    const cleanName = name.trim()
+    if (!cleanName || cleanName.length > MAX_PRESET_NAME) {
+      throw new Error('invalid_preset_name')
+    }
+    const provided = input !== undefined ? TreeConfigSchema.parse(resolveConfig(input)) : null
+    if (provided && provided.gallery.photos.length > MAX_PHOTOS) {
+      throw new Error(`photo_limit_exceeded:${MAX_PHOTOS}`)
+    }
+    const task = this.writeQueue.then(async () => {
+      const existing = await this.readPresets()
+      if (existing.length >= MAX_PRESETS) {
+        throw new Error(`preset_limit_exceeded:${MAX_PRESETS}`)
+      }
+      const config = provided ?? (await this.readConfig())
+      const stamp = now.toISOString()
+      const preset: ConfigPreset = {
+        id: randomUUID(),
+        name: cleanName,
+        config,
+        createdAt: stamp,
+        updatedAt: stamp,
+      }
+      const presets = [preset, ...existing]
+      await atomicWrite(this.presetsPath, JSON.stringify(presets, null, 2) + '\n')
+      return { preset, presets }
+    })
+    this.writeQueue = task.catch(() => {})
+    return task
+  }
+
+  /** Deletes a saved preset by id. Returns updated list or null if not found. */
+  deletePreset(id: string): Promise<ConfigPreset[] | null> {
+    if (!UUID_RE.test(id)) return Promise.resolve(null)
+    const task = this.writeQueue.then(async () => {
+      const existing = await this.readPresets()
+      const next = existing.filter(item => item.id !== id)
+      if (next.length === existing.length) return null
+      await atomicWrite(this.presetsPath, JSON.stringify(next, null, 2) + '\n')
+      return next
+    })
+    this.writeQueue = task.catch(() => {})
+    return task
+  }
+
+  /** Applies a saved preset as the active config.json. Returns null if not found. */
+  applyPreset(id: string): Promise<{ preset: ConfigPreset; config: TreeConfig } | null> {
+    if (!UUID_RE.test(id)) return Promise.resolve(null)
+    const task = this.writeQueue.then(async () => {
+      const existing = await this.readPresets()
+      const preset = existing.find(item => item.id === id)
+      if (!preset) return null
+      const next = TreeConfigSchema.parse(resolveConfig(preset.config))
+      if (next.gallery.photos.length > MAX_PHOTOS) {
+        throw new Error(`photo_limit_exceeded:${MAX_PHOTOS}`)
+      }
+      await atomicWrite(this.configPath, JSON.stringify(next, null, 2) + '\n')
+      return { preset, config: next }
     })
     this.writeQueue = task.catch(() => {})
     return task

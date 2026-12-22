@@ -197,5 +197,86 @@ describe('single-tree local server', () => {
       })).status,
     ).toBe(200)
     expect((await app.request(`/api/media/${assetId}`, { method: 'DELETE', headers: { cookie: adminCookie } })).status).toBe(200)
+
+    // Guest cannot access or mutate configuration presets
+    expect((await app.request('/api/presets', { headers: { cookie: guestCookie } })).status).toBe(403)
+    expect(
+      (await app.request('/api/presets', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: guestCookie },
+        body: JSON.stringify({ name: 'Guest Preset' }),
+      })).status,
+    ).toBe(403)
+  })
+
+  it('supports saving, listing, applying, and deleting named configuration presets', async () => {
+    // Initially empty
+    const emptyRes = await app.request('/api/presets')
+    expect(emptyRes.status).toBe(200)
+    expect(((await emptyRes.json()) as { presets: unknown[] }).presets).toEqual([])
+
+    // Reject empty preset name
+    const badNameRes = await app.request('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '   ' }),
+    })
+    expect(badNameRes.status).toBe(400)
+    expect(((await badNameRes.json()) as { error: string }).error).toBe('invalid_preset_name')
+
+    // Save preset A with explicit config
+    const saveARes = await app.request('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: '极光方案',
+        config: { theme: 'aurora-peaks', text: { pageTitle: 'Aurora Night' } },
+      }),
+    })
+    expect(saveARes.status).toBe(201)
+    const saveABody = (await saveARes.json()) as { preset: { id: string; name: string; config: any }; presets: any[] }
+    expect(saveABody.preset.name).toBe('极光方案')
+    expect(saveABody.preset.config.text.pageTitle).toBe('Aurora Night')
+    expect(saveABody.presets).toHaveLength(1)
+
+    // Update current active config and save preset B (using active config on disk)
+    await app.request('/api/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ theme: 'golden-candle', text: { pageTitle: 'Golden Eve' } }),
+    })
+    const saveBRes = await app.request('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: '暖金方案' }),
+    })
+    expect(saveBRes.status).toBe(201)
+    const saveBBody = (await saveBRes.json()) as { preset: { id: string; name: string; config: any }; presets: any[] }
+    expect(saveBBody.preset.config.theme).toBe('golden-candle')
+    expect(saveBBody.preset.config.text.pageTitle).toBe('Golden Eve')
+    expect(saveBBody.presets).toHaveLength(2)
+
+    // Apply preset A and verify active config switches back to Aurora Night
+    const applyRes = await app.request(`/api/presets/${saveABody.preset.id}/apply`, { method: 'POST' })
+    expect(applyRes.status).toBe(200)
+    const applyBody = (await applyRes.json()) as { config: any; preset: { id: string } }
+    expect(applyBody.preset.id).toBe(saveABody.preset.id)
+    expect(applyBody.config.theme).toBe('aurora-peaks')
+    expect(applyBody.config.text.pageTitle).toBe('Aurora Night')
+
+    const activeConfig = ((await (await app.request('/api/config')).json()) as { config: any }).config
+    expect(activeConfig.theme).toBe('aurora-peaks')
+    expect(activeConfig.text.pageTitle).toBe('Aurora Night')
+
+    // Delete preset A and verify only preset B remains
+    const delRes = await app.request(`/api/presets/${saveABody.preset.id}`, { method: 'DELETE' })
+    expect(delRes.status).toBe(200)
+    const delBody = (await delRes.json()) as { ok: boolean; presets: { id: string }[] }
+    expect(delBody.ok).toBe(true)
+    expect(delBody.presets.map(p => p.id)).toEqual([saveBBody.preset.id])
+
+    // Applying or deleting non-existent preset returns 404
+    expect((await app.request(`/api/presets/${saveABody.preset.id}/apply`, { method: 'POST' })).status).toBe(404)
+    expect((await app.request(`/api/presets/${saveABody.preset.id}`, { method: 'DELETE' })).status).toBe(404)
   })
 })

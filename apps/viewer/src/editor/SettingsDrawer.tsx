@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloudSnow, Gift, Images, Music, Palette, Sparkles, TreePine, Type, X, type LucideIcon } from 'lucide-react'
+import { Bookmark, CloudSnow, Gift, Images, Music, Palette, Sparkles, TreePine, Type, X, type LucideIcon } from 'lucide-react'
 import type { TreeConfig } from '@tree/config'
 import { DecorPane, MotionPane, ScenePane, ThemePane, TreePane } from './LookPanes'
 import { MusicPane } from './MusicPane'
 import { PhotosPane } from './PhotosPane'
+import { PresetsPane } from './PresetsPane'
 import { TextPane } from './TextPane'
 import '../ui/base.css'
 import './editor.css'
@@ -11,7 +12,7 @@ import './drawer.css'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
-type TabId = 'theme' | 'scene' | 'tree' | 'decor' | 'motion' | 'text' | 'photos' | 'music'
+type TabId = 'theme' | 'scene' | 'tree' | 'decor' | 'motion' | 'text' | 'photos' | 'music' | 'presets'
 
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'theme', label: '主题', icon: Palette },
@@ -22,11 +23,13 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'text', label: '文字', icon: Type },
   { id: 'photos', label: '相册', icon: Images },
   { id: 'music', label: '音乐', icon: Music },
+  { id: 'presets', label: '方案', icon: Bookmark },
 ]
 
 export function SettingsDrawer({
   config,
   edit,
+  onApplyPreset,
   saveState,
   onRetrySave,
   onRemoveMedia,
@@ -35,6 +38,7 @@ export function SettingsDrawer({
 }: {
   config: TreeConfig
   edit: (update: (c: TreeConfig) => TreeConfig) => void
+  onApplyPreset: (next: TreeConfig) => void
   saveState: SaveState
   onRetrySave: () => void
   onRemoveMedia: (assetId: string) => void
@@ -98,6 +102,7 @@ export function SettingsDrawer({
           {tab === 'text' && <TextPane config={config} edit={edit} />}
           {tab === 'photos' && <PhotosPane config={config} edit={edit} onRemoved={onRemoveMedia} />}
           {tab === 'music' && <MusicPane config={config} edit={edit} onRemoved={onRemoveMedia} />}
+          {tab === 'presets' && <PresetsPane config={config} onApplyConfig={onApplyPreset} />}
         </div>
       </div>
     </aside>

@@ -409,6 +409,13 @@ function App({ initialBoot }) {
 
   useEffect(() => () => clearTimeout(saveTimer.current), [])
 
+  const handleApplyPreset = useCallback(next => {
+    clearTimeout(saveTimer.current)
+    pendingConfig.current = next
+    setConfig(next)
+    setSaveState('saved')
+  }, [])
+
   const handleRemoveMedia = useCallback(assetId => {
     api(`/api/media/${encodeURIComponent(assetId)}`, { method: 'DELETE' }).catch(err => {
       console.error('Failed to delete media:', err)
@@ -550,6 +557,7 @@ function App({ initialBoot }) {
               <SettingsDrawer
                 config={config}
                 edit={edit}
+                onApplyPreset={handleApplyPreset}
                 saveState={saveState}
                 onRetrySave={() => persist(pendingConfig.current ?? config)}
                 onRemoveMedia={handleRemoveMedia}

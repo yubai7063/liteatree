@@ -12,7 +12,16 @@ import { audioType, formFiles, imageType, MEDIA_LIMITS } from './media'
 import { createLimiters, type Limiters } from './ratelimit'
 import { contentSecurityPolicy, isHttps, scriptHash, securityHeaders } from './security'
 import { serveDistFile } from './static'
-import { LocalStore, MAX_PHOTOS, UUID_RE, type AccessRole, type MediaSize, type SiteAccess } from './store'
+import {
+  LocalStore,
+  MAX_PHOTOS,
+  MAX_PRESET_NAME,
+  MAX_PRESETS,
+  UUID_RE,
+  type AccessRole,
+  type MediaSize,
+  type SiteAccess,
+} from './store'
 
 const UNLOCK_COOKIE = 'tree_unlock'
 const UNLOCK_HOURS = 12
@@ -82,6 +91,12 @@ export function createApp(options: AppOptions) {
     if (error instanceof ZodError) return c.json({ error: 'invalid_config', issues: error.issues }, 400)
     if (error instanceof Error && error.message.startsWith('photo_limit_exceeded:')) {
       return c.json({ error: 'photo_limit_exceeded', max: MAX_PHOTOS }, 400)
+    }
+    if (error instanceof Error && error.message === 'invalid_preset_name') {
+      return c.json({ error: 'invalid_preset_name', max: MAX_PRESET_NAME }, 400)
+    }
+    if (error instanceof Error && error.message.startsWith('preset_limit_exceeded:')) {
+      return c.json({ error: 'preset_limit_exceeded', max: MAX_PRESETS }, 400)
     }
     console.error(error)
     return c.json({ error: 'internal_error' }, 500)
@@ -191,6 +206,34 @@ export function createApp(options: AppOptions) {
     const body = await readJson(c)
     const next = await store.writeConfig(body.config ?? body)
     return c.json({ config: next })
+  })
+
+  // Saved configuration presets (admin only).
+  app.get('/api/presets', async c => {
+    await requireAdmin(c)
+    return c.json({ presets: await store.readPresets() })
+  })
+
+  app.post('/api/presets', bodyLimit({ maxSize: 2 * MB, onError: () => fail(413, 'payload_too_large') }), async c => {
+    await requireAdmin(c)
+    const body = await readJson(c)
+    const name = typeof body.name === 'string' ? body.name : ''
+    const saved = await store.savePreset(name, body.config, now())
+    return c.json(saved, 201)
+  })
+
+  app.post('/api/presets/:id/apply', async c => {
+    await requireAdmin(c)
+    const applied = await store.applyPreset(c.req.param('id'))
+    if (!applied) return fail(404, 'not_found')
+    return c.json(applied)
+  })
+
+  app.delete('/api/presets/:id', async c => {
+    await requireAdmin(c)
+    const presets = await store.deletePreset(c.req.param('id'))
+    if (!presets) return fail(404, 'not_found')
+    return c.json({ ok: true, presets })
   })
 
   // Append an uploaded photo to the gallery (allowed for both admin and guest).
