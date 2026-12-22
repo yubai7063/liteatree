@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { formEntry, photoEntry } from './opening'
+import { makeStrays, photoOpacity } from './strays'
 
 const turn = Math.PI * 2
 
@@ -106,8 +108,9 @@ function metalFrame(envMap, brushed) {
       const box = new T.Mesh(plate, backing)
       const art = new T.Mesh(artPlane, new T.MeshBasicMaterial({ color: '#b5ac95', toneMapped: false, fog: false }))
       art.position.z = .053
-      pivot.add(new T.Mesh(rail, gold), new T.Mesh(lip, polished), box, new T.LineSegments(seal, engraving), art)
-      return { pivot, box, art }
+      const metal = [new T.Mesh(rail, gold), new T.Mesh(lip, polished), box, new T.LineSegments(seal, engraving)]
+      pivot.add(...metal, art)
+      return { pivot, box, art, metal }
     },
     dispose() {
       for (const resource of [rail, lip, plate, artPlane, seal, gold, polished, backing, engraving, brushed, envMap])resource.dispose()
@@ -115,7 +118,8 @@ function metalFrame(envMap, brushed) {
   }
 }
 
-export function makeGallery(reduce, renderer) {
+/** kind: lite, touch or full (how many strays); look(): the current TreeConfig.tree. */
+export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   const root = new T.Group()
   const cards = new Map()
   const ray = new T.Raycaster()
@@ -141,12 +145,63 @@ export function makeGallery(reduce, renderer) {
   let anchorRadius = .1
   let holdClock = 0
   let nextPosition = 0
+  let strays = null, warmed = 0
+
+  // The frames share their materials, so a card fades on copies of its own and gets the shared ones back after.
+  function fade(card, opacity) {
+    if (opacity >= 1 && !card.faded) return
+    if (opacity >= 1) {
+      card.metal.forEach((mesh, i) => { mesh.material.dispose(); mesh.material = card.faded[i] })
+      card.faded = null
+    } else if (!card.faded) {
+      card.faded = card.metal.map(mesh => mesh.material)
+      for (const mesh of card.metal) { mesh.material = mesh.material.clone(); mesh.material.transparent = true }
+    }
+    card.faded?.forEach((shared, i) => { card.metal[i].material.opacity = shared.opacity * opacity })
+    const art = card.art.material
+    if (art.transparent !== opacity < 1) { art.transparent = opacity < 1; art.needsUpdate = true }
+    art.opacity = opacity
+  }
+  function dropStrays() {
+    if (!strays) return
+    root.remove(strays.points)
+    strays.dispose()
+    strays = null
+  }
+  // enter 0..1: the photos' one progress (opening.js). Their strays (strays.js) gather into each frame's shape while
+  // the tree builds (formEntry), then — once it is whole — fade the cluster into the photo (photoEntry, card.enter).
+  function appear(enter, floating) {
+    const inOrder = [...cards.values()].sort((a, b) => a.rank - b.rank)
+    if (!strays && enter < 1 && inOrder.length) {
+      strays = makeStrays(inOrder.map(card => ({ home: card.home, image: card.art.material.map?.image })), kind, look(), centerY)
+      root.add(strays.points)
+    }
+    for (const card of inOrder) {
+      const gathered = formEntry(enter, card.rank, cards.size)
+      card.enter = photoEntry(enter, card.rank, cards.size)
+      const opacity = photoOpacity(card.enter)
+      fade(card, opacity)
+      card.pivot.visible = opacity > 0
+      strays?.place(card.rank, card.group.position, card.group.quaternion, gathered, card.enter)
+    }
+    if (enter >= 1) return dropStrays()
+    // Draw one card unseen on the first, black frames, solid and faded, so its shaders do not compile mid-animation.
+    if (enter === 0 && warmed < 2 && inOrder.length) {
+      const [card] = inOrder
+      card.pivot.visible = true
+      card.pivot.scale.setScalar(.001)
+      fade(card, warmed ? 0 : 1)
+      warmed++
+    } else inOrder[0]?.pivot.scale.setScalar(1)
+    strays?.frame(floating)
+  }
 
   function update(items) {
     const current = new Set(items.map(item => item.id))
     for (const [id, card] of cards) {
       if (current.has(id)) continue
       root.remove(card.group)
+      fade(card, 1)
       card.art.material.map?.dispose()
       card.art.material.dispose()
       cards.delete(id)
@@ -169,7 +224,7 @@ export function makeGallery(reduce, renderer) {
       hit.userData.id = item.id
       group.add(hit)
       root.add(group)
-      const card = {...frame, hit, group, home, index, angle, id: item.id, flipTime: 1, focus: 0}
+      const card = {...frame, hit, group, home, index, angle, id: item.id, flipTime: 1, focus: 0, rank: 0, enter: 1, faded: null}
       cards.set(item.id, card)
       loader.load(item.url, texture => {
         if (cards.get(item.id) !== card) {
@@ -189,9 +244,13 @@ export function makeGallery(reduce, renderer) {
         card.art.material.color.set('#ffffff')
         card.art.material.map = texture
         card.art.material.needsUpdate = true
+        strays?.paint(card.rank, texture.image)
       }, undefined, () => {})
     }
     hitTargets = [...cards.values()].map(card => card.hit)
+    // They enter from the foot of the tree up, around it.
+    ;[...cards.values()].sort((a, b) => a.home.y - b.home.y || a.angle % turn - b.angle % turn).forEach((card, rank) => { card.rank = rank })
+    dropStrays()
     if (!cards.has(tapped)) tapped = null
     if (!cards.has(hovered)) hovered = null
     if (!cards.has(grabbed)) grabbed = null
@@ -204,13 +263,15 @@ export function makeGallery(reduce, renderer) {
     ray.setFromCamera(pointer.set(x, y), camera)
     results.length = 0
     ray.intersectObjects(hitTargets, false, results)
-    return results[0]?.object.userData.id ?? null
+    // Photos still on their way in do not react.
+    return results.find(({ object }) => cards.get(object.userData.id).enter >= 1)?.object.userData.id ?? null
   }
 
   function nearestCard(camera, x, y) {
     let best = null, bestDist = Infinity
     root.updateWorldMatrix(true, false)
     for (const card of cards.values()) {
+      if (card.enter < 1) continue
       card.group.getWorldPosition(projected).project(camera)
       if (projected.z > 1) continue
       const dist = Math.hypot(projected.x - x, projected.y - y)
@@ -219,7 +280,7 @@ export function makeGallery(reduce, renderer) {
         best = card.id
       }
     }
-    return best ?? cards.keys().next().value ?? null
+    return best
   }
 
   // The card's on-screen radius when the hover starts (NDC y units, x scaled by aspect):
@@ -282,7 +343,9 @@ export function makeGallery(reduce, renderer) {
     return { hit: hit !== null, open: again ? hit : null }
   }
 
-  function frame(camera, input, time, dt, orbitAngle, view) {
+  // floating: uniforms of the strays (strays.js).
+  function frame(camera, input, time, dt, orbitAngle, view, enter, floating) {
+    if (enter === 0) tapped = null
     // time 在“减少动效”模式下不推进，抓取宽限单独计时
     holdClock += dt
     if (grabbedByHand) {
@@ -371,6 +434,7 @@ export function makeGallery(reduce, renderer) {
         card.pivot.rotation.y = eased < 1 ? eased * turn : 0
       }
     }
+    if (enter < 1 || strays) appear(enter, floating)
     return Boolean(selected)
   }
 

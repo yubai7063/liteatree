@@ -11,7 +11,10 @@
 //   settle   the tree builds itself LAG seconds behind the topper: every piece is home that long after the topper
 //            flew past it
 //   finish   the LAG seconds after the topper has landed: it takes its configured size
-//   reveal   what 星光漂浮 hides (needles, trunk) fades in with the sky, ground (or galaxy disc), snow and photos
+//   reveal   what 星光漂浮 hides (needles, trunk) fades in with the sky, ground (or galaxy disc) and snow
+//   photos   the stardust that stayed afloat (strays.js) gathers into the frame shapes while the tree is still
+//            building (formEntry), then — once the tree is whole — the clusters fade into the photos (photoEntry);
+//            goes on past the end of the opening
 // Lite runs the same steps faster. Tune here: every phase is [start, end].
 const LAG = 0.5
 const CLIMB = 7
@@ -27,6 +30,7 @@ const PHASES = {
   climb: [FOOT, LANDED],
   finish: [LANDED, LANDED + LAG],
   reveal: [LANDED + 0.1, LANDED + 2.1],
+  photos: [LANDED - 4.1, LANDED - 4.1 + 9.0],
 }
 export const OPENING_LENGTH = LANDED + 2.3
 const LITE_PACE = 0.65
@@ -88,11 +92,35 @@ export const openingGLSL = `
   }
 `
 
+/** Seconds from the first photo setting off to the last one hanging, however many there are. */
+export function photosLength(lite) {
+  return (PHASES.photos[1] - PHASES.photos[0]) * (lite ? LITE_PACE : 1)
+}
+// The photos' one progress x (0..1) runs two staged passes. First, while the tree is still building, the stardust
+// gathers into each frame's shape (formEntry, over x up to GATHERED). Then, once the tree is whole, the frame-shaped
+// clusters fade into the pictures (photoEntry, from REVEALS on). So the strays shape every frame during the build and
+// only turn into photos after it. Each pass staggers the photos low to high by its own share; the rest spreads the
+// starts. Frames gather in overlapping batches; photos reveal more one by one.
+const GATHERED = 0.5, REVEALS = 0.5
+const GATHER_SHARE = 0.68, PHOTO_SHARE = 0.5
+const stagger = (x, rank, count, share) => {
+  const start = count > 1 ? rank / (count - 1) * (1 - share) : 0
+  return clamp((x - start) / share)
+}
+/** How far (0..1) frame rank of count has gathered into its shape when photos stands at x. */
+export function formEntry(x, rank, count) {
+  return stagger(clamp(x / GATHERED), rank, count, GATHER_SHARE)
+}
+/** How far (0..1) the photo at place rank of count has faded in when photos stands at x. */
+export function photoEntry(x, rank, count) {
+  return stagger(x <= REVEALS ? 0 : (x - REVEALS) / (1 - REVEALS), rank, count, PHOTO_SHARE)
+}
+
 export function openingLength(lite) {
   return OPENING_LENGTH * (lite ? LITE_PACE : 1)
 }
 
-/** Opening state at t seconds. done: past the end, every value at its final place. */
+/** Opening state at t seconds. done: past the end, every value but photos at its final place. */
 export function openingAt(t, lite = false) {
   const s = lite ? t / LITE_PACE : t
   const p = PHASES
@@ -112,6 +140,7 @@ export function openingAt(t, lite = false) {
     settle: Math.min(1, Math.max(-TRAVEL, linear(s - LAG, p.climb))),
     finish: phase(s, p.finish),
     reveal: phase(s, p.reveal),
+    photos: clamp(linear(s, p.photos)),
     done: s >= OPENING_LENGTH,
   }
 }

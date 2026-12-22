@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { TRAVEL, climbAt, climbTime, homeAt, openingAt, openingLength } from './opening'
+import { photoOpacity, strayShare } from './strays'
+import { TRAVEL, climbAt, climbTime, formEntry, homeAt, openingAt, openingLength, photoEntry } from './opening'
 
 describe('openingAt', () => {
   const length = openingLength(false)
@@ -36,6 +37,45 @@ describe('openingAt', () => {
       expect(homeAt(-TRAVEL, pass)).toBeCloseTo(0)
       expect(homeAt(pass, pass)).toBe(1)
     }
+  })
+
+  it('shapes the frames during the build, then brings the photos in one by one after it', () => {
+    for (const count of [1, 2, 12, 100]) {
+      for (let rank = 0; rank < count; rank++) {
+        // Frames gather over the first half of the photos progress, photos fade in over the second.
+        expect(formEntry(0, rank, count)).toBe(0)
+        expect(formEntry(0.5, rank, count)).toBe(1)
+        expect(photoEntry(0.5, rank, count)).toBe(0)
+        expect(photoEntry(1, rank, count)).toBe(1)
+        // Both passes stagger the photos low to high.
+        if (rank) {
+          expect(formEntry(0.25, rank, count)).toBeLessThanOrEqual(formEntry(0.25, rank - 1, count))
+          expect(photoEntry(0.8, rank, count)).toBeLessThanOrEqual(photoEntry(0.8, rank - 1, count))
+        }
+      }
+    }
+    const formed = reach('finish', 1)
+    // Every frame has gathered into its shape by the time the tree is whole,
+    const shaped = (() => {
+      for (let t = 0; t <= length; t += 0.01) if (formEntry(at(t).photos, 7, 8) >= 1) return t
+      return Infinity
+    })()
+    expect(shaped).toBeLessThanOrEqual(formed)
+    // and no photo starts fading in before then.
+    const appears = (() => {
+      for (let t = 0; t <= length; t += 0.01) if (photoOpacity(photoEntry(at(t).photos, 0, 8)) > 0) return t
+      return Infinity
+    })()
+    expect(appears).toBeGreaterThan(formed)
+  })
+
+  it('gives every photo its own stardust, within a limit for the device', () => {
+    expect(strayShare(16, 'full').each).toBe(strayShare(8, 'full').each)
+    for (const [kind, limit] of [['full', 14800], ['touch', 6000], ['lite', 1600]]) {
+      for (const count of [1, 8, 100]) expect(strayShare(count, kind).each * count).toBeLessThanOrEqual(limit)
+    }
+    expect(photoOpacity(0)).toBe(0)
+    expect(photoOpacity(1)).toBe(1)
   })
 
   it('climbs ever faster until it brakes for the tip', () => {

@@ -11,7 +11,7 @@ import { burstCenterY, makeTree, startY, topperTop } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
-import { BALL_SIZE, openingAt } from './opening'
+import { BALL_SIZE, openingAt, photosLength } from './opening'
 
 const idleHand={current:{x:.5,y:.5,present:false,gesture:'idle'}}
 const silence={current:0}
@@ -240,7 +240,7 @@ export function createWorld(element, initialConfig, options={}) {
   }
   const sky=makeSky(lite,config)
   const tree=makeTree(lite,treeSettings(config,lite))
-  const gallery=makeGallery(reduce,renderer)
+  const gallery=makeGallery(reduce,renderer,{kind:lite?'lite':touch?'touch':'full',look:()=>config.tree,centerY:burstCenterY})
   tree.root.add(gallery.root)
   let snow=snowfall(snowCount(config,lite),snowScale(config))
   const field=ground()
@@ -287,6 +287,10 @@ export function createWorld(element, initialConfig, options={}) {
   // Pages open with the topper sketch → drop and stardust ball → spiral climb that builds the tree (opening.js) instead. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
   let openingTime=!skipAssemble && options.opening!==false?0:null
   let assemble=skipAssemble || openingTime!==null?1:0
+  // The photos' entry, 0..1. It outlasts the opening, and follows the intro vortex too.
+  let photosIn=skipAssemble?1:0
+  // The ball the photos' stardust floats in: the opening's, kept until the photos hang.
+  let strayCore=7
   let openingEnded=false, openingFrozen=false
   function endOpening() {
     if(openingEnded)return
@@ -459,15 +463,17 @@ export function createWorld(element, initialConfig, options={}) {
     worldPass.veil.material.uniforms.opacity.value=1-reveal
     field.glowMaterial.opacity=reveal
     snow.material.uniforms.fade.value=reveal
-    const galleryReveal=opening?opening.reveal:T.MathUtils.smoothstep(assemble,.78,1)
-    gallery.root.visible=galleryReveal>.001
-    gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
+    if(opening)photosIn=opening.photos
+    else if(assemble<.8)photosIn=0
+    else if(photosIn<1)photosIn=Math.min(1,photosIn+dt/photosLength(lite))
     tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble,opening})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=(.18+Math.sin(time*.8)*.045)*reveal
-    const hovered=gallery.frame(camera,opening?NO_INPUT:control,time,dt,tree.root.rotation.y,galleryView)
+    if(opening || photosIn===0)strayCore=burstCore
+    const hovered=gallery.frame(camera,opening?NO_INPUT:control,time,dt,tree.root.rotation.y,galleryView,photosIn,
+      {core:strayCore,gather:opening?opening.gather:1,turn:opening?opening.turn:0,shown:T.MathUtils.smoothstep(assemble,.15,.5),time,pixels,audio:level})
     const next=held?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=held?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
@@ -510,7 +516,7 @@ export function createWorld(element, initialConfig, options={}) {
     }
     if(next.gallery.photos!==previous.gallery.photos)setPhotos(next)
     // Switching the opening animation (console preview): on replays it, off shows the finished tree.
-    if(next.tree.assemble!==previous.tree.assemble)assemble=next.tree.assemble && !reduce?0:1
+    if(next.tree.assemble!==previous.tree.assemble)photosIn=assemble=next.tree.assemble && !reduce?0:1
   }
 
   return {
@@ -520,7 +526,7 @@ export function createWorld(element, initialConfig, options={}) {
       openingTime=0;openingFrozen=openingEnded=false
       assemble=1
     },
-    skipOpening(){ if(openingTime!==null)openingTime=Infinity },
+    skipOpening(){ if(openingTime!==null){openingTime=Infinity;photosIn=1} },
     // Dev aid (not in index.d.ts): jump the opening to t seconds; freeze keeps it there for screenshots.
     seekOpening(t,freeze=false){ if(openingTime!==null){openingTime=t;openingFrozen=freeze} },
     setPaused(next){
