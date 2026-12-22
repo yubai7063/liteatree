@@ -153,6 +153,17 @@ const pointVertex=`
   uniform float audio;
   uniform float garland;
   uniform float assemble;
+  // Opening (scene.js opening timeline); the defaults leave the points untouched.
+  // gather 0..1: burst-ball points fly in from far outside, staggered by seed (1 = arrived).
+  // settle 0..1: the burst ball collapses back into the tree from the bottom up (-1 = off, spread rules).
+  // grow: garland bulbs light up to this height fraction of the tree (2 = all lit).
+  // fade: overall brightness.
+  uniform float gather;
+  uniform float settle;
+  uniform float grow;
+  uniform float fade;
+  const float treeBase=${startY.toFixed(3)};
+  const float treeHeight=${height.toFixed(3)};
   attribute vec3 drift;
   attribute vec4 sphere;
   attribute vec3 color;
@@ -162,6 +173,7 @@ const pointVertex=`
   varying vec3 vColor;
   varying float vKind;
   varying float vBurst;
+  varying float vFade;
   void main(){
     float s=seed*6.283185;
     // sphere.w 1: burst into the ball (length 0..1 core, 1..2 outer shell); 0: stay at position+drift.
@@ -169,7 +181,13 @@ const pointVertex=`
     vec3 heading=reach>0.?sphere.xyz/reach:vec3(0.);
     float sphereRadius=reach<=1.?reach*burstCore:mix(burstCore,burstRadius,reach-1.);
     vec3 target=mix(position+drift,burstCenter+heading*sphereRadius,sphere.w);
+    float treeT=clamp((position.y-treeBase)/treeHeight,0.,1.);
     float expansion=spread;
+    if(settle>=0.){
+      // A band 0.4 of the tree tall sweeps upward; each point eases home as it passes.
+      float home=clamp((settle*1.4-treeT)/.4,0.,1.);
+      expansion=spread*(1.-home*home*(3.-2.*home));
+    }
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
     float particleT=clamp(assemble/.72,0.,1.);
@@ -184,12 +202,31 @@ const pointVertex=`
       float cs=cos(spin), sn=sin(spin);
       p.xz=vec2(p.x*cs-p.z*sn,p.x*sn+p.z*cs);
     }
+    float arrive=1.;
+    if(gather<1. && sphere.w>0.){
+      arrive=clamp((gather-seed*.45)/.55,0.,1.);
+      float ease=1.-pow(1.-arrive,3.);
+      // Start well outside the ball along the point's own heading, then curl in.
+      vec3 away=reach>0.?heading:normalize(vec3(sin(s),cos(s*1.7),cos(s)));
+      vec3 from=burstCenter+away*(burstRadius*2.4+seed*10.);
+      vec3 q=mix(from,p,ease)-burstCenter;
+      float curl=(1.-ease)*1.3*(seed<.5?-1.:1.);
+      float cc=cos(curl), cn=sin(curl);
+      p=burstCenter+vec3(q.x*cc-q.z*cn,q.y,q.x*cn+q.z*cc);
+    }
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
-    vBurst=smoothstep(0.06,.78,spread);
+    vBurst=smoothstep(0.06,.78,expansion);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
     float garlandFade=mix(1.,smoothstep(.64,.95,assemble),garland);
-    vColor=color*(sparkle+audio*.35)*(1.+.62*vBurst)*(1.+vortex*.65)*garlandFade;
+    float head=0.;
+    if(grow<1.5 && garland>.5){
+      head=exp(-pow((grow-treeT)*38.,2.));
+    }
+    vColor=color*(sparkle+audio*.35)*(1.+.62*vBurst)*(1.+vortex*.65)*garlandFade*(1.+head*1.6);
+    // The opening's fades also dim the white core the fragment adds, so hidden points are truly dark.
+    vFade=fade*smoothstep(0.,.3,arrive)*(garland>.5 && grow<1.5?smoothstep(treeT-.012,treeT,grow):1.);
+    vColor*=vFade;
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(1.6+3.*seed*seed)+vortex*(1.8+2.6*seed);
@@ -201,7 +238,9 @@ const pointFragment=`
   varying vec3 vColor;
   varying float vKind;
   varying float vBurst;
+  varying float vFade;
   void main(){
+    if(vFade<.002)discard;
     vec2 p=gl_PointCoord*2.-1.;
     float r=length(p);
     float core=exp(-r*r*mix(44.,16.,vBurst));
@@ -209,7 +248,7 @@ const pointFragment=`
     float glint=exp(-abs(p.x)*36.-abs(p.y)*6.)+exp(-abs(p.y)*41.-abs(p.x)*6.);
     float brightness=halo*(.66+.17*vBurst)+core*.82+glint*vKind*.64;
     if(brightness<.015)discard;
-    gl_FragColor=vec4(vColor+core*.67,brightness);
+    gl_FragColor=vec4(vColor+core*.67*vFade,brightness);
     #include <colorspace_fragment>
   }
 `
@@ -219,7 +258,8 @@ export function makePoints(rows, garland=false) {
     geometry.setAttribute(name,new T.Float32BufferAttribute(rows.flatMap(row=>row[name]??Array(size).fill(0)),size))
   }
   const uniforms={ time:{value:0}, spread:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
-    burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1} }
+    burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1},
+    gather:{value:1}, settle:{value:-1}, grow:{value:2}, fade:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -286,7 +326,15 @@ function garland(lite, settings, introDissolve) {
   const champagne=new T.MeshStandardMaterial({metalness:.67,roughness:.34,emissiveIntensity:.40})
   if(introDissolve){dissolveDuringBurst(gold,introDissolve);dissolveDuringBurst(champagne,introDissolve)}
   const segments=lite?490:720
-  group.add(curveLine(curve,.019,gold,segments,5),curveLine(secondary,.012,champagne,segments,5))
+  const tubes=[curveLine(curve,.019,gold,segments,5),curveLine(secondary,.012,champagne,segments,5)]
+  group.add(...tubes)
+  // Opening: draw the tubes up to progress p (0..1 along the spiral) and light the bulbs below the same height.
+  // TubeGeometry indexes ring by ring (6 indices per side per segment), so a draw range trims it from the bottom.
+  function grow(p) {
+    const count=p>=1?Infinity:Math.floor(p*segments)*5*6
+    for(const tube of tubes)tube.geometry.setDrawRange(0,count)
+    points.material.uniforms.grow.value=p>=1?2:.088+.876*p
+  }
   const bulbs=[]
   const count=lite?218:326
   const tintOf=i=>{
@@ -324,7 +372,7 @@ function garland(lite, settings, introDissolve) {
     attribute.needsUpdate=true
   }
   update(settings)
-  return { group, points, update }
+  return { group, points, update, grow }
 }
 
 // Toppers (TreeConfig.tree.topper): an outline fanned out from a front and a
@@ -353,6 +401,68 @@ const TOPPERS={
     }) },
 }
 const topperY=startY+height+.57
+
+// Opening sketch of a topper: its outline points light up one by one (lit 0..1), then a line traces
+// from point to point around the outline (trace 0..1). fade dims both as the solid topper takes over.
+const sketchVertex=`
+  uniform float lit; uniform float pixels; uniform float time;
+  attribute float order;
+  varying float vAlpha; varying float vFlare;
+  void main(){
+    float on=smoothstep(order*.82,order*.82+.18,lit);
+    vFlare=on*(1.-on)*4.;
+    vAlpha=on;
+    vec4 mv=modelViewMatrix*vec4(position,1.);
+    float twinkle=.88+.12*sin(time*3.1+order*23.);
+    gl_PointSize=clamp((14.+vFlare*22.)*twinkle*pixels*35./max(1.,-mv.z),1.,90.);
+    gl_Position=projectionMatrix*mv;
+  }
+`
+const sketchFragment=`
+  uniform vec3 tint; uniform float fade;
+  varying float vAlpha; varying float vFlare;
+  void main(){
+    vec2 p=gl_PointCoord*2.-1.;
+    float r=length(p);
+    float core=exp(-r*r*30.);
+    float halo=exp(-r*r*7.)*(1.-smoothstep(.6,1.,r));
+    float glint=exp(-abs(p.x)*30.-abs(p.y)*5.)+exp(-abs(p.y)*30.-abs(p.x)*5.);
+    float a=(core*.9+halo*.5+glint*.35*(.4+vFlare))*vAlpha*fade;
+    if(a<.01)discard;
+    gl_FragColor=vec4(tint*(1.+core*.8+vFlare*.6),a);
+    #include <colorspace_fragment>
+  }
+`
+function topperSketch(outline, tint) {
+  const group=new T.Group()
+  const n=outline.length
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(outline.flat(),3))
+  geometry.setAttribute('order',new T.Float32BufferAttribute(outline.map((_,i)=>i/Math.max(1,n-1)),1))
+  const pointMaterial=new T.ShaderMaterial({ uniforms:{lit:{value:0},pixels:{value:1},time:{value:0},fade:{value:1},tint:{value:tint.clone()}},
+    vertexShader:sketchVertex, fragmentShader:sketchFragment, transparent:true, blending:T.AdditiveBlending, depthWrite:false, toneMapped:false })
+  const points=new T.Points(geometry,pointMaterial)
+  points.frustumCulled=false
+  const path=new T.CurvePath()
+  for(let i=0;i<n;i++)path.add(new T.LineCurve3(new T.Vector3(...outline[i]),new T.Vector3(...outline[(i+1)%n])))
+  const perEdge=Math.max(4,Math.round(240/n)), segments=perEdge*n
+  const lineMaterial=new T.MeshBasicMaterial({color:tint.clone().multiplyScalar(.9),transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
+  const line=new T.Mesh(new T.TubeGeometry(path,segments,.016,4,false),lineMaterial)
+  line.frustumCulled=false
+  group.add(line,points)
+  return {
+    group,
+    frame({lit,trace,fade,time,pixels}) {
+      group.visible=fade>.001 && lit>0
+      if(!group.visible)return
+      const u=pointMaterial.uniforms
+      u.lit.value=lit;u.fade.value=fade;u.time.value=time;u.pixels.value=pixels
+      line.geometry.setDrawRange(0,Math.floor(trace*segments)*4*6)
+      lineMaterial.opacity=fade
+    },
+  }
+}
+
 function star(type='star', introDissolve) {
   const look=TOPPERS[type]??TOPPERS.star
   const group=new T.Group()
@@ -372,14 +482,16 @@ function star(type='star', introDissolve) {
   geom.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geom.computeVertexNormals()
+  // transparent so the opening can fade it in (opacity stays 1 otherwise).
   const material=new T.MeshStandardMaterial({color:look.body,vertexColors:true,emissive:look.emissive,emissiveIntensity:.87,
-    metalness:.45,roughness:.24,side:T.DoubleSide})
+    metalness:.45,roughness:.24,side:T.DoubleSide,transparent:true})
   if(introDissolve)dissolveDuringBurst(material,introDissolve)
   const mesh=new T.Mesh(geom,material)
   const glow=makePoints([{position:[0,0,.05],drift:[0,0,0],color:color(look.glow).multiplyScalar(.86).toArray(),seed:.4,size:104,kind:.74}])
   const lamp=new T.PointLight(look.lamp,13,12,2)
   group.add(mesh,glow,lamp)
-  return { group,mesh,glow,lamp }
+  // The opening's sketch (topperSketch) is built on demand and removed once the opening ends.
+  return { group,mesh,glow,lamp,material,tips,tint:color(look.highlight).multiplyScalar(1.6),sketch:null }
 }
 
 function seedInstances(geometry, material, capacity) {
@@ -410,23 +522,31 @@ function animateOrnaments(parts, motion) {
   const matrices=parts.map(([mesh,stride=1])=>({mesh,stride,home:mesh.instanceMatrix.array.slice()}))
   const transform=new T.Matrix4(), component=new T.Matrix4()
   const position=new T.Vector3(), translatedOrigin=new T.Vector3(), rotation=new T.Quaternion()
-  let lastSpread=0, lastCore=1, lastCount=0, lastVortex=0
-  const target=new T.Vector3(), burstPoint=new T.Vector3()
+  let lastSpread=0, lastCore=1, lastCount=0, lastVortex=0, lastGather=1, lastSettle=-1
+  const target=new T.Vector3(), burstPoint=new T.Vector3(), away=new T.Vector3(), scale=new T.Vector3()
   // core: the burst ball's core radius from scene.js. The intro vortex keeps the upstream scatter targets
   // (scaled 1.25); the burst goes to the ball. If both run at once the target blends by their weights.
-  return (count,spread,core,vortex=0)=>{
-    if(spread===lastSpread && core===lastCore && count===lastCount && vortex===lastVortex)return
+  // gather / settle: the opening (scene.js), as in the stardust shader. gather 0..1 flies each piece in from
+  // far outside the ball, growing as it comes; settle 0..1 sends them home from the bottom of the tree up.
+  return (count,spread,core,vortex=0,gather=1,settle=-1)=>{
+    if(spread===lastSpread && core===lastCore && count===lastCount && vortex===lastVortex
+      && gather===lastGather && settle===lastSettle)return
     if(spread===0 && vortex===0) {
       if(lastSpread!==0 || lastVortex!==0)for(const {mesh,home} of matrices) {
         mesh.instanceMatrix.array.set(home)
         mesh.instanceMatrix.needsUpdate=true
       }
     } else {
-      const amount=Math.min(1,spread+vortex)
-      const rise=Math.sin(spread*Math.PI)
       const introShare=vortex/(spread+vortex)
       for(let i=0;i<count;i++) {
         const {home,intro,ball,axis,spin,lift}=motion[i]
+        let local=spread
+        if(settle>=0) {
+          const h=T.MathUtils.clamp((home.y-startY)/height,0,1)
+          local=spread*(1-T.MathUtils.smoothstep(T.MathUtils.clamp((settle*1.4-h)/.4,0,1),0,1))
+        }
+        const amount=Math.min(1,local+vortex)
+        const rise=Math.sin(local*Math.PI)
         burstPoint.copy(ball).multiplyScalar(core)
         burstPoint.y=Math.max(startY+.3,burstCenterY+burstPoint.y)
         target.set(intro.x*1.25,intro.y,intro.z*1.25).lerp(burstPoint,1-introShare)
@@ -435,6 +555,16 @@ function animateOrnaments(parts, motion) {
           T.MathUtils.lerp(home.y,target.y,amount)+rise*lift,
           T.MathUtils.lerp(home.z,target.z,amount),
         )
+        let size=1
+        if(gather<1) {
+          const delay=(i*.6180339)%1*.45
+          const arrive=T.MathUtils.clamp((gather-delay)/.55,0,1), ease=1-Math.pow(1-arrive,3)
+          away.copy(intro).setY(0)
+          if(away.lengthSq()<1e-6)away.set(1,0,0)
+          away.normalize().multiplyScalar(core*2.6+8).add(burstPoint).setY(burstPoint.y+(intro.y-burstCenterY)*.6)
+          position.lerp(away,1-ease)
+          size=Math.max(.001,ease)
+        }
         if(vortex>0) {
           const dist=Math.hypot(position.x,position.z)
           const swirl=vortex*(9.5+14/(1.5+dist*.35))
@@ -445,8 +575,8 @@ function animateOrnaments(parts, motion) {
           position.z=rz
         }
         rotation.setFromAxisAngle(axis,spin*amount)
-        translatedOrigin.copy(home).applyQuaternion(rotation)
-        transform.makeRotationFromQuaternion(rotation).setPosition(position.sub(translatedOrigin))
+        translatedOrigin.copy(home).multiplyScalar(size).applyQuaternion(rotation)
+        transform.makeRotationFromQuaternion(rotation).scale(scale.setScalar(size)).setPosition(position.sub(translatedOrigin))
         for(const {mesh,stride,home:rest} of matrices) {
           for(let part=0;part<stride;part++) {
             const instance=i*stride+part
@@ -461,6 +591,8 @@ function animateOrnaments(parts, motion) {
     lastCore=core
     lastCount=count
     lastVortex=vortex
+    lastGather=gather
+    lastSettle=settle
   }
 }
 
@@ -533,9 +665,9 @@ function decorations(lite) {
     knots.count=config.boxes*2
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
-  return { boxes, baubles, update, frame(spread,core,vortex=0) {
-    animateBalls(balls.count,spread,core,vortex)
-    animateBoxes(packageWrap.count,spread,core,vortex)
+  return { boxes, baubles, update, frame(spread,core,vortex=0,gather=1,settle=-1) {
+    animateBalls(balls.count,spread,core,vortex,gather,settle)
+    animateBoxes(packageWrap.count,spread,core,vortex,gather,settle)
   } }
 }
 
@@ -600,10 +732,70 @@ export function makeTree(lite, config) {
     }
     previous={...settings}
   }
+  // Opening (scene.js): o = { points, trace, sketch, body, topperScale, gather, settle, grow, reveal }, all 0..1
+  // except topperScale. The stardust and ornaments hold the burst ball (spread 1) while settle sends them home.
+  let wasOpening=false
+  function openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},o) {
+    wasOpening=true
+    introDissolve.value=0
+    dissolve.value=trunkDissolve.value=1-o.reveal
+    trunk.visible=foliage.visible=o.reveal>0
+    const crownWidth=1+.21*dissolve.value
+    foliage.scale.set(crownWidth,1,crownWidth)
+    bulbs.group.visible=o.grow>0
+    bulbs.grow(o.grow)
+    jewelry.baubles.visible=jewelry.boxes.visible=o.gather>0
+    jewelry.baubles.scale.setScalar(1)
+    jewelry.boxes.scale.setScalar(1)
+    jewelry.frame(1,burstCore,0,o.gather,o.settle)
+    // The topper waits in the middle of the ball and rides up with the last of the stardust.
+    topper.group.visible=o.points>0
+    topper.group.position.y=topperHeight(topperY,1-T.MathUtils.smoothstep(o.settle,.3,1))
+    // Face the camera while the outline is drawn; the usual sway eases in as the stardust gathers.
+    const sway=reduce?0:o.gather
+    topper.mesh.rotation.y=Math.sin(time*.54)*.7*sway
+    topper.mesh.rotation.z=Math.sin(time*.61)*.085*sway
+    topper.group.scale.setScalar(o.topperScale*(1+audio*.19))
+    topper.material.visible=o.body>.001
+    topper.material.opacity=o.body
+    topper.material.depthWrite=o.body>=1
+    topper.material.emissiveIntensity=.87*o.body
+    topper.glow.material.uniforms.fade.value=o.body
+    topper.lamp.intensity=(3+audio*12)*o.body
+    if(!topper.sketch && o.sketch>0) {
+      topper.sketch=topperSketch(topper.tips,topper.tint)
+      topper.mesh.add(topper.sketch.group)
+    }
+    topper.sketch?.frame({lit:o.points,trace:o.trace,fade:o.sketch,time,pixels})
+    for(const points of [particles,bulbs.points,topper.glow]) {
+      const u=points.material.uniforms
+      u.time.value=time;u.pixels.value=pixels;u.audio.value=audio;u.assemble.value=1
+    }
+    const u=particles.material.uniforms
+    u.spread.value=1;u.burstRadius.value=burstRadius;u.burstCore.value=burstCore
+    u.gather.value=o.gather;u.settle.value=o.settle
+  }
+  function resetOpening() {
+    if(!wasOpening)return
+    wasOpening=false
+    bulbs.grow(1)
+    topper.material.visible=true
+    topper.material.opacity=1
+    topper.material.depthWrite=true
+    topper.material.emissiveIntensity=.87
+    topper.glow.material.uniforms.fade.value=1
+    if(topper.sketch) {
+      topper.mesh.remove(topper.sketch.group)
+      topper.sketch.group.traverse(object=>{object.geometry?.dispose();object.material?.dispose()})
+      topper.sketch=null
+    }
+    const u=particles.material.uniforms
+    u.gather.value=1;u.settle.value=-1
+  }
   update(config)
   return {
     root:tree, update,
-    frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1}) {
+    frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1,opening=null}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
       // 鎏金星河: the galaxy tree (galaxy.js) replaces the needles, ornaments and stardust.
@@ -616,6 +808,11 @@ export function makeTree(lite, config) {
       // Leaving 鎏金星河 must undo what its branch hid above, or the classic tree stays invisible.
       body.visible=true
       particles.visible=true
+      if(opening) {
+        openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},opening)
+        return
+      }
+      resetOpening()
       const particleT=T.MathUtils.clamp(assemble/.72,0,1)
       const vortex=Math.pow(1-particleT,1.5)
       const bodyReveal=T.MathUtils.smoothstep(assemble,.66,1)

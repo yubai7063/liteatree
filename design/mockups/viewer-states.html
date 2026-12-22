@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Noto+Serif+SC:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/tokens.css">
 <style>
-/* 查看页沿用 aurora-noel 开场页的夜色，不放任何品牌 */
+/* 查看页的状态页：夜色背景，不放任何品牌；访问密码是纯黑屏 */
 :root{--latin:"Cormorant Garamond","Noto Serif SC",Georgia,serif;--cream:#fff0d2;--glow:#f3c998}
 html,body{height:100%;overflow:hidden}
 body{background:#030c15}
@@ -29,44 +29,23 @@ body{background:#030c15}
 .rule::before,.rule::after{content:"";width:55px;height:1px;background:linear-gradient(90deg,transparent,#e9c18e9d)}
 .rule::after{transform:rotate(180deg)}
 
-/* 密码 */
-.lock{margin-top:26px;display:grid;gap:12px;text-align:left}
-.pw{position:relative}
-.pw input{width:100%;height:50px;padding:0 50px 0 16px;border-radius:9px;border:1px solid #e4bf8d55;background:#0b1d2ccc;color:#fff3df;font-size:16px;outline:none;transition:border-color .18s,box-shadow .18s}
-.pw input::placeholder{color:#9aa9a6}
-.pw input:focus{border-color:#f5cea0;box-shadow:0 0 0 3px #f5cea022}
-.pw input.is-bad{border-color:#ff8a8a99}
-.pw .peek{position:absolute;right:5px;top:5px;width:40px;height:40px;border:0;border-radius:7px;background:transparent;color:#b9c3bd;display:grid;place-items:center}
-.pw .peek:hover{color:#fff0d9;background:#ffffff0d}
-.open{height:50px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:9px;border:1px solid #e4bf8d99;background:#1d3138;color:#ffe7b9;font-size:15px;transition:background .18s,border-color .18s}
-.open:hover{border-color:#f5cea0;background:#283c43}
-.open[disabled]{opacity:.5;cursor:not-allowed}
-.note{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.55;color:#c8d0ca}
-.note .ico{margin-top:1px;flex:none}
-.note.bad{color:#ffc2c2}.note.bad .ico{color:var(--berry)}
-.note.warn{color:#f6d6a6}.note.warn .ico{color:var(--ember)}
-.say .small{margin-top:18px;font-size:13px;color:#9fb0ad}
-
-/* 开场页（与 apps/viewer 的 Intro 一致） */
-.intro-skip{position:absolute;top:max(24px,env(safe-area-inset-top));right:max(28px,env(safe-area-inset-right));display:flex;align-items:center;gap:6px;padding:7px 8px;border:1px solid #d6c8ac61;border-radius:5px;background:#102332;color:#fff0d9;font-size:11px}
-.intro-copy{position:relative;text-align:center;padding:20px;max-width:100%;transform:translateY(-14px)}
-.intro-copy h1{margin:13px 0 0;font:500 clamp(55px,10vw,152px)/.88 var(--latin);letter-spacing:-.035em;color:var(--cream);text-shadow:0 0 40px #e6b87764}
-.intro-copy h1 em{color:var(--glow);font-weight:500}
-.intro-copy p{font-size:clamp(13px,1.5vw,21px);color:#e8e4d2;margin:20px 0 0;line-height:1.65;letter-spacing:.12em}
-.intro-enter{position:absolute;bottom:max(11vh,calc(env(safe-area-inset-bottom) + 28px));left:0;right:0;display:flex;justify-content:center}
-.intro-enter button{display:flex;align-items:center;gap:10px;padding:11px 14px;color:#ffe7b9;background:#152933;border:1px solid #e4bf8d79;border-radius:7px;font-size:12px}
-.intro-enter button:hover,.intro-skip:hover{border-color:#f5cea0;background:#283c43}
+/* 访问密码：黑屏，只有一个输入框（与 apps/viewer 的 Gate 一致）；验证通过后输入框淡出，接三维开场动画 */
+body[data-view=password] .night{background:#000}
+body[data-view=password] .night::before,body[data-view=password] .night canvas{display:none}
+.gate{display:grid;justify-items:center;gap:12px;width:min(280px,76vw)}
+.gate input{width:100%;padding:10px 2px;border:0;border-bottom:1px solid #ffffff33;border-radius:0;background:transparent;color:var(--snow);font-size:16px;line-height:1.4;letter-spacing:.22em;text-align:center;outline:none;transition:border-color .3s}
+.gate input::placeholder{color:#ffffff59;letter-spacing:.18em}
+.gate input:focus{border-bottom-color:#e9c58f99}
+.gate input.is-bad{border-bottom-color:#e08a7a99}
+.gate p{min-height:1.5em;margin:0;color:var(--berry);font-size:12px;letter-spacing:.08em}
 
 /* 设计稿切换条（只在设计稿里出现） */
 .mock{position:fixed;z-index:50;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;border:1px dashed #bdd9de55;background:#050e17ee;font-size:12px;max-width:calc(100vw - 24px);overflow-x:auto}
 .mock span{padding:0 8px 0 10px;color:var(--mist);white-space:nowrap}
 .mock button{height:28px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--frost);white-space:nowrap}
 .mock button[aria-pressed=true]{background:var(--night-4);color:var(--gold-hi)}
-body[data-view=intro] .mock{top:auto;bottom:12px}
 
 @media (max-width:640px){
-  .intro-copy h1 em{display:block}
-  .intro-skip{right:13px}
   .say{transform:none}
 }
 @media (prefers-reduced-motion:reduce){.night::before{animation:none}}
@@ -143,18 +122,11 @@ body[data-view=intro] .mock{top:auto;bottom:12px}
   <canvas id="sky" aria-hidden="true"></canvas>
 
   <!-- 访问密码 -->
-  <section class="say" data-view="password">
-    <svg class="ico l flake" style="width:34px;height:34px;stroke-width:1"><use href="#i-lock"/></svg>
-    <h1>这是一份带锁的礼物</h1>
-    <p>输入送你礼物的人告诉你的密码，就能打开它。</p>
-    <form class="lock" onsubmit="return false">
-      <div class="pw"><input id="pw" type="password" placeholder="访问密码" autocomplete="current-password" aria-label="访问密码" maxlength="32"><button type="button" class="peek" aria-label="显示密码" data-peek><svg class="ico s"><use href="#i-eye"/></svg></button></div>
-      <div class="note bad" data-state="wrong" hidden role="alert"><svg class="ico s"><use href="#i-circle-x"/></svg><span>密码不对，再试一次。注意区分大小写。</span></div>
-      <div class="note warn" data-state="limit" hidden role="alert"><svg class="ico s"><use href="#i-triangle-alert"/></svg><span>试的次数太多了，请过几分钟再来。</span></div>
-      <button class="open" data-open>打开礼物<svg class="ico s"><use href="#i-arrow-right"/></svg></button>
-    </form>
-    <p class="small">忘了密码？问问把链接发给你的人。</p>
-  </section>
+  <form class="gate" data-view="password" onsubmit="show('password','wrong');return false">
+    <input id="pw" type="password" placeholder="输入访问密码" autocomplete="current-password" aria-label="访问密码" maxlength="32">
+    <p data-state="wrong" hidden role="alert">密码不正确，请再试一次</p>
+    <p data-state="limit" hidden role="alert">尝试次数太多，请稍后再试</p>
+  </form>
 
   <!-- 地址不存在 -->
   <section class="say" data-view="missing" hidden>
@@ -179,17 +151,6 @@ body[data-view=intro] .mock{top:auto;bottom:12px}
     <p>它因为违反服务说明，已经停止访问。</p>
   </section>
 
-  <!-- 开场页 -->
-  <section data-view="intro" hidden style="position:absolute;inset:0;display:grid;place-items:center">
-    <button class="intro-skip">跳过<svg class="ico s" style="width:15px;height:15px"><use href="#i-chevron-right"/></svg></button>
-    <div class="intro-copy">
-      <svg class="ico flake" style="width:36px;height:36px;stroke-width:.8;color:#edc48d;filter:drop-shadow(0 0 12px #f4ce8c82)"><use href="#i-snowflake"/></svg>
-      <h1>Merry <em>Christmas</em></h1>
-      <p>小雨，愿今夜的星光，落在你身旁。</p>
-      <div class="rule"><span>✦</span></div>
-    </div>
-    <div class="intro-enter"><button><svg class="ico s"><use href="#i-arrow-down"/></svg>点击任意处 · 进入璀璨圣诞树<svg class="ico s"><use href="#i-arrow-right"/></svg></button></div>
-  </section>
 </main>
 
 <nav class="mock" aria-label="设计稿画面">
@@ -200,13 +161,12 @@ body[data-view=intro] .mock{top:auto;bottom:12px}
   <button data-mock="missing">不存在</button>
   <button data-mock="draft">未发布</button>
   <button data-mock="down">已下线</button>
-  <button data-mock="intro">开场页</button>
 </nav>
 
 <script>
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)]
 
-/* 夜空粒子：与开场页同一套参数 */
+/* 夜空粒子（不存在 / 未发布 / 已下线页） */
 ;(()=>{
   const canvas=$('#sky'), ctx=canvas.getContext('2d')
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -230,17 +190,15 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
   addEventListener('resize',size);size();if(!reduced)requestAnimationFrame(paint)
 })()
 
-$('[data-peek]').onclick=e=>{const i=$('#pw');const on=i.type==='password';i.type=on?'text':'password';e.currentTarget.setAttribute('aria-label',on?'隐藏密码':'显示密码');$('use',e.currentTarget).setAttribute('href',on?'#i-eye-off':'#i-eye')}
-$('[data-open]').onclick=()=>show('password','wrong')
 
-const TITLES={password:'需要密码',missing:'页面不存在',draft:'还没有发布',down:'页面已下线',intro:'Merry Christmas'}
+const TITLES={password:'需要密码',missing:'页面不存在',draft:'还没有发布',down:'页面已下线'}
 function show(view,arg){
   document.body.dataset.view=view
   $$('[data-view]').forEach(v=>v.hidden=v.dataset.view!==view)
   $$('[data-state]').forEach(m=>m.hidden=m.dataset.state!==arg)
   $('#pw').classList.toggle('is-bad',arg==='wrong')
   $('#pw').value=arg?'xiaoyu1224':''
-  $('[data-open]').disabled=arg==='limit'
+  $('#pw').disabled=arg==='limit'
   document.title=TITLES[view]
   const key=arg?view+':'+arg:view
   $$('[data-mock]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mock===key))

@@ -7,7 +7,7 @@ import './styles.css'
 import { api, ApiError, upload } from './api'
 import { useSound } from './sound'
 import { HandController } from './hand'
-import { Intro } from './intro'
+import { Gate } from './gate'
 import { Title } from './title'
 import { countdown, elapsed } from './countdown'
 import { PhotoViewer } from './photo-viewer'
@@ -23,8 +23,17 @@ const trackUrl = track => track.assetId === 'default'
 let sceneModule
 const loadScene = () => sceneModule ??= import('@tree/renderer')
 
+// Dev only: ?locked shows the password gate without a server; any password but "wrong" unlocks the fixture.
+const devLocked = import.meta.env.DEV && params.has('locked')
+const loadFixture = async () => {
+  const name = params.get('fixture') || 'default'
+  const response = await fetch('/fixtures/' + encodeURIComponent(name) + '.json')
+  return response.ok ? response.json() : null
+}
+
 async function loadBoot() {
   if (window.__TREE_BOOT__) return window.__TREE_BOOT__
+  if (devLocked) return { locked: true, canEdit: false }
   if (window.__TREE__) return { locked: false, config: window.__TREE__ }
   // Dev mode: try local server first, fall back to fixture when running viewer standalone.
   try {
@@ -35,19 +44,12 @@ async function loadBoot() {
       return {
         locked: true,
         canEdit: false,
-        intro: {
-          pageTitle: 'Merry Christmas',
-          name: '',
-          message: '愿今夜的星光，落在你身旁。',
-          introText: '输入访问密码 · 点亮圣诞树',
-        },
       }
     }
   }
   if (import.meta.env.DEV) {
-    const name = params.get('fixture') || 'default'
-    const response = await fetch('/fixtures/' + encodeURIComponent(name) + '.json')
-    if (response.ok) return { locked: false, canEdit: true, config: await response.json() }
+    const config = await loadFixture()
+    if (config) return { locked: false, canEdit: true, config }
   }
   return { locked: false, canEdit: true, config: {} }
 }
@@ -237,9 +239,11 @@ function App({ initialBoot }) {
   const [locked, setLocked] = useState(Boolean(initialBoot.locked))
   const [canEdit, setCanEdit] = useState(initialBoot.canEdit !== false && !initialBoot.locked)
   const [config, setConfig] = useState(() => safeResolveConfig(initialBoot.config ?? {}).config)
-  const [introMeta, setIntroMeta] = useState(() => initialBoot.intro ?? config.text)
-  const [intro, setIntro] = useState(true)
-  const [revealing, setRevealing] = useState(false)
+  // Password-protected trees show the black password gate first; the 3D opening starts once it has faded.
+  const [gate, setGate] = useState(Boolean(initialBoot.locked))
+  const [revealing, setRevealing] = useState(!initialBoot.locked)
+  // True until the renderer reports the end of its opening; the page's controls stay hidden meanwhile.
+  const [opening, setOpening] = useState(true)
   const [panel, setPanel] = useState(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [saveState, setSaveState] = useState('idle')
@@ -271,8 +275,9 @@ function App({ initialBoot }) {
   }
 
   useEffect(() => {
-    document.title = (locked ? introMeta.pageTitle : text.pageTitle) || 'Merry Christmas'
-  }, [locked, introMeta.pageTitle, text.pageTitle])
+    // Locked pages keep the title the server put in the boot payload (also the share-card title).
+    document.title = (locked ? initialBoot.intro?.pageTitle : text.pageTitle) || 'Merry Christmas'
+  }, [locked, text.pageTitle])
 
   useEffect(() => {
     if (!locked) loadScene().catch(() => {})
@@ -292,12 +297,16 @@ function App({ initialBoot }) {
         onOpenPhoto: id => openPhoto.current(id),
         resolveAsset: mediaUrl,
         layout: sceneLayout,
+        opening: !params.has('preview'),
+        onOpeningEnd: () => setOpening(false),
       })
       world.current.setMode(mode)
+      if (import.meta.env.DEV) window.__world = world.current
     }).catch(err => {
       if (cancelled) return
       console.error(err)
       setError(true)
+      setOpening(false)
     })
     return () => {
       cancelled = true
@@ -313,6 +322,11 @@ function App({ initialBoot }) {
   useEffect(() => {
     world.current?.setMode(mode)
   }, [mode])
+
+  // A password tree's submit is the visitor's first tap, so the music can start as the opening does.
+  useEffect(() => {
+    if (revealing && !locked) sound.unlock()
+  }, [revealing, locked])
 
   const persist = useCallback(async next => {
     setSaveState('saving')
@@ -348,10 +362,11 @@ function App({ initialBoot }) {
 
   const handleSubmitPassword = useCallback(async password => {
     try {
-      const res = await api('/api/unlock', { method: 'POST', json: { password } })
+      const res = devLocked
+        ? await new Promise((resolve, reject) => setTimeout(async () => password === 'wrong' ? reject(new Error()) : resolve({ config: await loadFixture() }), 400))
+        : await api('/api/unlock', { method: 'POST', json: { password } })
       const resolved = safeResolveConfig(res.config ?? {}).config
       setConfig(resolved)
-      setIntroMeta(resolved.text)
       setCanEdit(Boolean(res.canEdit))
       setLocked(false)
     } catch (err) {
@@ -374,6 +389,7 @@ function App({ initialBoot }) {
     <div
       className="app"
       data-lite={lite}
+      data-opening={opening}
       onPointerDownCapture={event => {
         if (!event.target.closest('[data-sound-toggle]') && !event.target.closest('.settings-drawer')) sound.unlock()
       }}
@@ -472,19 +488,9 @@ function App({ initialBoot }) {
           )}
         </>
       )}
-      {intro && (
-        <Intro
-          title={locked ? introMeta.pageTitle : text.pageTitle}
-          name={locked ? introMeta.name : text.name}
-          message={locked ? introMeta.message : text.message}
-          enterText={locked ? introMeta.introText : text.introText}
-          blocked={sound.blocked}
-          locked={locked}
-          onSubmitPassword={handleSubmitPassword}
-          onUnlock={sound.unlock}
-          onReveal={() => setRevealing(true)}
-          onFinish={() => setIntro(false)}
-        />
+      {gate && <Gate onSubmitPassword={handleSubmitPassword} onDone={() => { setGate(false); setRevealing(true) }} />}
+      {revealing && opening && !error && (
+        <button type="button" className="opening-skip" onClick={() => world.current?.skipOpening()}>跳过</button>
       )}
     </div>
   )

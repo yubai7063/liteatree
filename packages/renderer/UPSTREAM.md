@@ -10,7 +10,7 @@
 | `src/scene.js`, `sky.js`, `tree.js`, `gallery.js`, `random.js` | `packages/renderer/src/` |
 | `src/data.js` `defaultPhotos()` | `packages/renderer/src/placeholders.js` (`placeholderPhotos`) |
 | `src/data.js` `dateCountdown()` | `apps/viewer/src/countdown.js` (adds ISO targets) |
-| `src/intro.jsx`, `hand.jsx`, `hand-gesture.js`, `sound.js`, `styles.css` | `apps/viewer/src/` |
+| `hand.jsx`, `hand-gesture.js`, `sound.js`, `styles.css` | `apps/viewer/src/` (`src/intro.jsx` was ported too and removed on 2026-12-18) |
 | `src/main.jsx` | rewritten as `apps/viewer/src/main.jsx` |
 | `public/fonts`, `public/audio`, `public/favicon.png`, `scripts/copy-hands.mjs` | `apps/viewer/` |
 
@@ -20,7 +20,7 @@ Dropped (ARCHITECTURE §9): `share.js`, `?gift` links, Netlify/Cloudflare functi
 
 - `scene.js`: `createWorld(el, config, options)` takes a resolved `TreeConfig`; adds `world.apply(config)`. Fog, bloom strength, snow amount, tree/decor counts and colours, and gallery photos come from the config. Lite mode scales counts to the upstream `?lite` budget.
 - `sound.js`: no external default track; the bundled *Silent Night · Music Box* is the `default` track.
-- `intro.jsx`: title and enter prompt come from `config.text`; brand mark removed.
+- `intro.jsx`: removed (2026-12-18). The viewer opens on a black password gate (`gate.jsx`) and the renderer's own opening (`opening.js`: topper sketch → 星光漂浮 → tree).
 
 ## Changes in P1
 
@@ -41,7 +41,7 @@ Still hard-coded: warm key / rim lights, ground glow, ornament secondary colours
 ## Burst ball and stardust mix (2026-12-10)
 
 - Burst (hold to bloom) and star-float: upstream scattered the stardust over a flattened 22 × 12.9 × 13 ellipsoid that `scene.js` squeezed further on narrow screens (`burstWidth`), a flat disc on desktop and a tall sliver on phones. Ported from aurora-noel b98beb8 / adead90: a `sphere` attribute holds an offset in a ball centred on the tree (`burstCenterY`); about 68% of the particles form a dense core (radius `burstCore`), the rest a sparse outer shell out to `burstRadius`. `scene.js` sizes both from the camera distance and the visible half extents (`sizeBurst()`), after `resize()` has settled the portrait fit and view offset, and again when zooming changes the distance; with `portraitFit` in place phones use aurora-noel's factors too. `tree.burstSize` scales both by 0.9..1.8, then the core is capped to the free band (portrait) or the screen height so it stays clear of the heading, countdown and dock. Burst brightness gain 1.38 → 0.62 and point growth 3.8 + 5.1·s² → 1.6 + 3·s², so the denser ball keeps its colours. Baubles and boxes burst into the ball's middle layer; photos do not burst.
-- The old ellipsoid (`introTarget`) still seeds the intro vortex (particle `drift`, ornaments' swirl), so the opening is unchanged.
+- The old ellipsoid (`introTarget`) still seeds the intro vortex (particle `drift`, ornaments' swirl), which only 鎏金星河 still plays; the classic themes use `opening.js`. Ornaments also use it as the direction they fly in from.
 - Stardust mix: the primary now has a switch and brightness like the accent. Warm white and pale blue keep a fixed 20%; `tree.colorMix` splits the coloured 80% between the primary and the accent (`stardustShares` in `@tree/config/stardust`).
 
 ## 星光漂浮 button (2026-12-13)

@@ -175,7 +175,7 @@ TreeConfig {
              needles: 'spruce' | 'frost' | 'emerald', particles: number,
              topper: 'star' | 'snowflake' | 'heart',
              rotate: { enabled, speed: 0..1 },                   // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
-             assemble,                                           // 开场动画：星尘、彩球和礼物盘旋聚成树；关掉直接显示完整的树
+             assemble,                                           // 开场动画：树顶描线点亮 → 星光漂浮 → 成树；关掉直接显示完整的树
              burstSize: 0..1 }                                   // 绽放范围：光球内核和外圈 ×0.9..1.8，默认 0.5 = ×1.35
   decor:   { boxes, bells, boxColors: [string, string], bellColor, garland: 'warm' | 'candy' | 'ice',
              garlandAccent: { enabled, share: 0..1 } }
@@ -194,7 +194,14 @@ TreeConfig {
 
 **纪念日**（2026-12-10）：`text.countdown` 是控制台「文字」页的「纪念日」，有两种方式。`mode: 'countdown'`（默认，旧数据缺字段时也是它）与原来一样：倒数到圣诞节或自定义日期的天、时、分、秒，过了日期停在 0。`mode: 'elapsed'` 是正计时：从 `target`（过去的日期，精确到分钟，按北京时间录入）起已经过了多久，每秒更新，日期在未来时显示 0。正计时显示为「`label` 数字 单位 `suffix`」，例如「我们已经在一起 520 天啦」；`units` 选 `days`（默认，只显示天数）、`years`（「1 年 155 天」，不满一年只显示天）或 `clock`（天时分秒四格，不显示 `suffix`）。`suffix` 最多 6 个字，和 `label` 一样过敏感词检查。切换方式时，没改过的默认文案换成另一种方式的默认值（倒计时「距离圣诞节」/「距离纪念日」，正计时「我们已经在一起」+「啦」）。`elapsed` 配 `'christmas'` 的数据不会由控制台产生，查看页按倒计时处理。
 
-**开场动画**（2026-12-10）：`tree.assemble` 控制查看页的漩涡聚合开场（渲染器 `assemble` 从 0 到 1，约 4.2 秒）。关掉时 `assemble` 一开始就是 1，星尘、彩球、礼物、灯串、树顶和照片都直接在最终位置；开场页「轻点进入」和其后出现的按钮不受影响。控制台预览默认跳过开场，切换开关时：打开会重播一遍，关掉立即显示完整的树。`prefers-reduced-motion` 时始终跳过。
+**开场动画**（2026-12-18 改版，取代 12-10 的漩涡开场和开场页）：查看页不再有开场页。设了访问密码的树先显示纯黑屏和一个密码框；验证通过后输入框淡出，全黑停顿一下，再播三维开场。没设密码的树直接从黑屏开始播。开场在黑色背景上进行（渲染器 `opening.js` 时间线，经典主题约 13.4 秒，lite 约 8.7 秒）：
+
+1. 屏幕中间先亮起树顶装饰轮廓上的关键点，再有一条光线按顺序把各点连起来，勾出轮廓，然后树顶实体整体变亮。这时树顶放大到约 2.3 倍，正对镜头。
+2. 星尘、彩球和礼物从屏幕四周飞入，聚成「星光漂浮」的光球，树顶在光球中心，同时缩回原大小。
+3. 灯串从树底沿螺旋向上逐段生长。稍晚一点，星尘、彩球和礼物按高度从下往上收拢回树形，树顶随最后一批星尘升回树尖。
+4. 最后，星光漂浮模式下不显示的枝叶和树干，连同天空、地形、地面光晕、雪花和照片一起淡入。开场结束后，页面上的标题和按钮才淡入。
+
+右下角有灰色带下划线的「跳过」，点击直接显示完整的树。`tree.assemble` 关掉时，验证后直接显示完整的树。控制台预览（`?preview`）和 `prefers-reduced-motion` 时也跳过。音乐在密码提交后随开场开始；没设密码的树，访客第一次点击页面后才开始。鎏金星河主题暂不参与新开场，保留原来的漩涡聚合（`assemble` 0 → 1，约 5.6 秒），控制台切换开关时同样会重播。
 
 **绽放范围**（2026-12-10）：绽放时星尘聚成以树为中心的光球（约 68% 在内核，其余散在外圈）。渲染器按镜头距离和可见宽高算出基准大小（内核 min(7, 半宽×0.86, 半高×0.62)，外圈 min(9.8, 半宽×1.15, 半高×0.85)，取自 aurora-noel），再乘 `0.9 + 0.9 × burstSize`。乘完再按画面留出的空间封顶：竖屏手机的内核不超出祝福语与底部按钮之间的空白带（×0.92，外圈 ×1.15），桌面和横屏不超出画面高度（内核 ×1，外圈 ×1.5，两侧可以溢出）。所以手机上空白带有限，默认档以上变化不大。缩放镜头时随时重算。控制台色板每组 8 到 10 个颜色；已存的颜色不在列表里时，以「当前颜色」排在最前，仍显示为选中。
 
@@ -220,10 +227,10 @@ TreeConfig {
   - **可以实时生效的参数**（颜色、雾、辉光、雪量）改成 uniform 或材质属性，修改后立即更新。
   - **需要重建的参数**（地形类型、粒子数、树顶装饰）改变时，销毁并重建对应的 mesh。
 - 天空和地形改成插拔式模块，每个模块实现同一个接口：`{ object, update(cfg), tick(t), dispose() }`。
-- 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto })`、`world.apply(config)`、`world.setPaused(paused)`、`world.dispose()`。
+- 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto, opening, onOpeningEnd })`、`world.apply(config)`、`world.setPaused(paused)`、`world.skipOpening()`、`world.dispose()`。
 - 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
-- **查看模式**：保留开场页「轻点进入」（同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
-- **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场页、不播放音乐。
+- **查看模式**：开场动画（见上文「开场动画」；密码提交同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
+- **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场动画、不播放音乐。
 - **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；`?lite` 强制开启，`?full` 强制关闭。
 - 删除原项目的 `?gift` 分享功能、IndexedDB 存储和设置面板。
 
@@ -231,7 +238,7 @@ TreeConfig {
 
 ## 10. 前端应用
 
-> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`；2026-12-09 补充 `auth.html`：登录、激活、token 重置、运营登录，`viewer-states.html`：查看页的访问密码、不存在、未发布、已下线和开场页；P3 补充 `photo-view.html`：查看页的全屏看照片；用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
+> 设计依据（2026-12-08 已确认）：产品说明见 `PRODUCT.md`；视觉规范（令牌、组件、规则）见根目录 `DESIGN.md`；设计稿在 `design/mockups/`（`landing.html`、`console.html`、`ops.html`；2026-12-09 补充 `auth.html`：登录、激活、token 重置、运营登录，`viewer-states.html`：查看页的访问密码（2026-12-18 改为黑屏单输入框）、不存在、未发布、已下线（原开场页已删除，由三维开场动画取代）；P3 补充 `photo-view.html`：查看页的全屏看照片；用浏览器直接打开）；首页的设计方向记录在 `.impeccable/surfaces/design-mockups-landing-html.md`。实现时以这些文件为准。
 
 ### 10.1 首页展示页（`apps/landing`）
 - 全屏的 3D 示例圣诞树作为背景，加上标语、功能亮点和「进入控制台」按钮。

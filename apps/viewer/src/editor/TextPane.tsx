@@ -4,7 +4,7 @@ import { Seg, Switch } from '../ui/kit'
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 
 /** Schema limits (packages/config schema.ts). */
-const MAX = { pageTitle: 40, name: 24, message: 120, introText: 40, label: 20, suffix: 6 }
+const MAX = { pageTitle: 40, name: 24, message: 120, label: 20, suffix: 6 }
 
 type Counter = TreeConfig['text']['countdown']
 
@@ -88,11 +88,6 @@ export function TextPane({ config, edit }: { config: TreeConfig; edit: Edit }) {
         <label htmlFor="t3">祝福语</label>
         <textarea id="t3" className={'textarea' + bad('text.message')} maxLength={MAX.message} value={text.message} onChange={e => set({ message: e.target.value })} />
         <span className="hint num">{text.message.length} / {MAX.message}</span>
-      </div>
-      <div className="field">
-        <label htmlFor="t4">开场文字</label>
-        <input id="t4" className={'input' + bad('text.introText')} maxLength={MAX.introText} value={text.introText} onChange={e => set({ introText: e.target.value })} />
-        <span className="hint">访客要先轻点开场页，页面和音乐才会出现。</span>
       </div>
     </section>
     <section className="grp">

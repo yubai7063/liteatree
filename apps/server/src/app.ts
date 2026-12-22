@@ -31,7 +31,6 @@ export interface BootPayload {
     pageTitle: string
     name: string
     message: string
-    introText: string
   }
   config?: TreeConfig
 }
@@ -127,7 +126,6 @@ export function createApp(options: AppOptions) {
       pageTitle: config.text.pageTitle,
       name: config.text.name,
       message: config.text.message,
-      introText: config.text.introText,
     }
     const payload: BootPayload = role
       ? { locked: false, canEdit: role === 'admin', intro, config }
@@ -139,7 +137,7 @@ export function createApp(options: AppOptions) {
     })
   })
 
-  // Unlock via password on the intro screen.
+  // Unlock via password on the viewer's password gate.
   app.post('/api/unlock', async c => {
     const access = await store.readAccess()
     if (!access.locked) {

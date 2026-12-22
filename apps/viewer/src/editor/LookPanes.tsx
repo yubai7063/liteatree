@@ -231,7 +231,7 @@ export function TreePane({ config, edit }: PaneProps) {
       <Range label="绽放范围" value={tree.burstSize} min={0} max={1} step={0.05}
         display={tree.burstSize === 0.5 ? '默认' : level(tree.burstSize, ['较小', '略小', '较大', '很大'])}
         onChange={burstSize => setTree({ burstSize })} />
-      <Layer title="开场动画" hint="打开页面时星光、彩球和礼物盘旋聚成树；关掉后直接显示完整的树" on={tree.assemble}
+      <Layer title="开场动画" hint="打开页面时先点亮树顶，再由星光、彩球和礼物聚拢成树；关掉后直接显示完整的树" on={tree.assemble}
         onToggle={assemble => setTree({ assemble })} />
     </section>
     <section className="grp">

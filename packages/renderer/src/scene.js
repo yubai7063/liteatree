@@ -11,6 +11,7 @@ import { burstCenterY, makeTree, startY } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
+import { openingAt } from './opening'
 
 const idleHand={current:{x:.5,y:.5,present:false,gesture:'idle'}}
 const silence={current:0}
@@ -57,11 +58,21 @@ class WorldPass extends Pass {
     this.scene=scene
     this.camera=camera
     this.needsSwap=false
+    // Black veil over the sky and terrain (opacity 1 - the opening's reveal).
+    this.veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+      uniforms:{opacity:{value:0}}, transparent:true, depthTest:false, depthWrite:false,
+      vertexShader:'void main(){ gl_Position=vec4(position.xy,0.,1.); }',
+      fragmentShader:'uniform float opacity; void main(){ gl_FragColor=vec4(0.,0.,0.,opacity); }',
+    }))
+    this.veil.frustumCulled=false
+    this.veilScene=new T.Scene()
+    this.veilScene.add(this.veil)
   }
   render(renderer, writeBuffer, readBuffer) {
     renderer.setRenderTarget(this.renderToScreen?null:readBuffer)
     renderer.clear()
     renderer.render(this.sky.scene,this.sky.camera)
+    if(this.veil.material.uniforms.opacity.value>0)renderer.render(this.veilScene,this.sky.camera)
     renderer.clearDepth()
     renderer.render(this.scene,this.camera)
   }
@@ -88,7 +99,8 @@ function ground() {
   }
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
-  const glow=new T.Mesh(new T.PlaneGeometry(26,22),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false}))
+  const glowMaterial=new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false})
+  const glow=new T.Mesh(new T.PlaneGeometry(26,22),glowMaterial)
   glow.rotation.x=-Math.PI/2
   glow.position.y=startY-.42
   glow.renderOrder=-4
@@ -99,11 +111,11 @@ function ground() {
   ring.position.y=startY-.405
   ring.renderOrder=-3
   group.add(ring)
-  return { group,ringMaterial }
+  return { group,ringMaterial,glowMaterial }
 }
 
 const snowVertex=`
-  uniform float time; uniform float pixels;
+  uniform float time; uniform float pixels; uniform float fade;
   attribute float seed; attribute float size;
   varying float vAlpha;
   void main(){
@@ -112,7 +124,7 @@ const snowVertex=`
     p.x+=sin(time*.5+seed*37.+p.y*.32)*(.38+seed*.5);
     p.z+=cos(time*.39+seed*41.)*.53;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    vAlpha=smoothstep(3.,11.,-mv.z)*(.24+seed*.61)*smoothstep(-9.5,-6.,p.y);
+    vAlpha=smoothstep(3.,11.,-mv.z)*(.24+seed*.61)*smoothstep(-9.5,-6.,p.y)*fade;
     gl_PointSize=clamp(size*pixels*38./max(2.,-mv.z),1.,12.);
     gl_Position=projectionMatrix*mv;
   }
@@ -141,7 +153,7 @@ function snowfall(count,scale=1) {
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
   geo.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
-  const snow=new T.Points(geo,new T.ShaderMaterial({ uniforms:{time:{value:0},pixels:{value:1}},
+  const snow=new T.Points(geo,new T.ShaderMaterial({ uniforms:{time:{value:0},pixels:{value:1},fade:{value:1}},
     vertexShader:snowVertex,fragmentShader:snowFragment,transparent:true,depthWrite:false,toneMapped:false }))
   snow.frustumCulled=false
   return snow
@@ -154,7 +166,8 @@ function snowfall(count,scale=1) {
  * heading text and its bottom buttons; portrait phones frame the tree and centre the enlarged photo in it.
  */
 export function createWorld(element, initialConfig, options={}) {
-  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null }=options
+  const { lite=false, hand=idleHand, audio=silence, onStatus=()=>{}, onOpenPhoto=()=>{}, resolveAsset=id=>'/media/'+id+'/thumb', layout=()=>null,
+    onOpeningEnd=()=>{} }=options
   let config=initialConfig
   const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const renderer=new T.WebGLRenderer({alpha:false,antialias:lite,powerPreference:'high-performance', preserveDrawingBuffer:false})
@@ -267,7 +280,17 @@ export function createWorld(element, initialConfig, options={}) {
   let fogNear=0, mode='tree', frameId=0, prev=null, time=0, spread=0, floating=0, level=0, pixels=1, burstRadius=7, burstCore=7, status='', disposed=false
   // Opening assembly (0 → 1 over 4.2 s). Skipped with reduced motion, in the console preview and when tree.assemble is off;
   // at 1 everything (stardust, ornaments, garland, topper, photos) is already in its final place.
-  let assemble=(reduce || options.mode==='preview' || !config.tree.assemble)?1:0
+  const skipAssemble=reduce || options.mode==='preview' || !config.tree.assemble
+  // The classic themes open with the topper sketch → 星光漂浮 → tree sequence (opening.js) instead; 鎏金星河
+  // keeps the vortex. openingTime counts up while it runs and is null otherwise. options.opening false skips it.
+  let openingTime=!skipAssemble && options.opening!==false && fitStyle(config)!=='galaxy'?0:null
+  let assemble=skipAssemble || openingTime!==null?1:0
+  let openingEnded=false, openingFrozen=false
+  function endOpening() {
+    if(openingEnded)return
+    openingEnded=true
+    onOpeningEnd()
+  }
   let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
   let activePointer=null
@@ -395,8 +418,16 @@ export function createWorld(element, initialConfig, options={}) {
       : mouse
     const handBurst=current.present && (current.gesture==='pinch'||current.gesture==='open')
     // A hold (mouse/touch/hand) bursts while held; the 星光漂浮 button holds the same burst until switched back.
-    const held=mouse.pinch || handBurst
-    const burst=held || mode==='float'
+    let opening=null
+    if(openingTime!==null) {
+      if(!openingFrozen)openingTime+=dt
+      opening=openingAt(openingTime,lite)
+      if(opening.done){opening=null;openingTime=null}
+    }
+    if(!opening)endOpening()
+    // While the opening runs it owns the burst: holds and the 星光漂浮 button wait until it ends.
+    const held=!opening && (mouse.pinch || handBurst)
+    const burst=held || (!opening && mode==='float')
     if(current.present && current.gesture==='open' && !mouse.pinch) {
       if(!handOpen) { handOpen=true; lastHandX=current.x }
       else {
@@ -419,14 +450,18 @@ export function createWorld(element, initialConfig, options={}) {
     level=fit(level,audio.current,6,dt)
     if(assemble<1) assemble=Math.min(1,assemble+dt/(config.theme==='galaxy-dream'?5.6:4.2))
     field.group.visible=config.theme!=='galaxy-dream'
-    const galleryReveal=T.MathUtils.smoothstep(assemble,.78,1)
+    const reveal=opening?opening.reveal:1
+    worldPass.veil.material.uniforms.opacity.value=1-reveal
+    field.glowMaterial.opacity=reveal
+    snow.material.uniforms.fade.value=reveal
+    const galleryReveal=opening?opening.reveal:T.MathUtils.smoothstep(assemble,.78,1)
     gallery.root.visible=galleryReveal>.001
     gallery.root.scale.setScalar(Math.max(.001,galleryReveal))
-    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble})
+    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble,opening})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
-    field.ringMaterial.opacity=.18+Math.sin(time*.8)*.045
+    field.ringMaterial.opacity=(.18+Math.sin(time*.8)*.045)*reveal
     const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
     const next=held?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=held?'grabbing':hovered?'pointer':'grab'}
@@ -476,6 +511,9 @@ export function createWorld(element, initialConfig, options={}) {
   return {
     apply,
     setMode(next){ mode=next },
+    skipOpening(){ if(openingTime!==null)openingTime=Infinity },
+    // Dev aid (not in index.d.ts): jump the opening to t seconds; freeze keeps it there for screenshots.
+    seekOpening(t,freeze=false){ if(openingTime!==null){openingTime=t;openingFrozen=freeze} },
     setPaused(next){
       if(disposed || next===(frameId===0))return
       cancelAnimationFrame(frameId)
@@ -502,6 +540,8 @@ export function createWorld(element, initialConfig, options={}) {
         object.material?.map?.dispose()
         object.material?.dispose()
       })
+      worldPass.veil.geometry.dispose()
+      worldPass.veil.material.dispose()
       bloom?.dispose()
       output?.dispose()
       composer?.dispose()

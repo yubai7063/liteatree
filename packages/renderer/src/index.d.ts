@@ -21,12 +21,21 @@ export interface WorldOptions {
    * without it the photo keeps a 7% margin to every edge.
    */
   layout?: () => { top: number; bottom: number; elements?: Element[] } | null
+  /**
+   * Play the opening (topper sketch → 星光漂浮 → tree; opening.js) on the classic themes. Default true; it never
+   * plays in preview mode, with reduced motion or with tree.assemble off. 鎏金星河 keeps its vortex opening.
+   */
+  opening?: boolean
+  /** Fires once, on the first frame after the opening (immediately when there is none). */
+  onOpeningEnd?: () => void
 }
 
 export interface World {
   /** Apply a new resolved config. Colours update in place; counts rebuild what they need. */
   apply(config: TreeConfig): void
   setMode(mode: 'tree' | 'float'): void
+  /** Jump to the end of the opening. */
+  skipOpening(): void
   /** Stop or resume the render loop, e.g. while the canvas is scrolled out of view. */
   setPaused(paused: boolean): void
   dispose(): void

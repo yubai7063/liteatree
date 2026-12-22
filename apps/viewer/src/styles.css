@@ -152,26 +152,26 @@ button svg{flex:none}
 .camera-message.ready{color:#a8f7cb}
 .camera-toggle{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#132634;color:#e8d8b7;font-size:11px}
 
-.intro{position:absolute;z-index:9;inset:0;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 48%,#19394a 0%,#102633 34%,#071522 67%,#030c15 94%);transition:opacity 1.3s ease,filter 1.3s ease}
-.intro::before{content:"";position:absolute;inset:-18%;background:radial-gradient(ellipse at 67% 4%,#1a796a5c 0%,transparent 49%),radial-gradient(ellipse at 95% 51%,#4d25643f 0%,transparent 48%),radial-gradient(ellipse at 2% 22%,#425a804a,transparent 45%);filter:blur(26px);animation:polar-drift 12s ease-in-out infinite alternate;pointer-events:none}
-.intro-closing{opacity:0;filter:blur(7px);pointer-events:none}
-.intro canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.intro-brand,.intro-skip{position:absolute;top:max(24px,env(safe-area-inset-top));display:flex;align-items:center;gap:8px;font-size:11px}
-.intro-brand{left:max(28px,env(safe-area-inset-left));color:#ecd0a5;letter-spacing:.20em}
-.intro-skip{right:max(28px,env(safe-area-inset-right));padding:7px 8px;border:1px solid #d6c8ac61;border-radius:5px;background:#102332;color:#fff0d9}
-.intro-copy{position:relative;text-align:center;padding:20px;max-width:100%;transform:translateY(-14px)}
-.intro-flake{color:#edc48d;filter:drop-shadow(0 0 12px #f4ce8c82)}
-.intro-copy h1{margin:13px 0 0;font:500 clamp(55px,10vw,152px)/.88 var(--serif);letter-spacing:-.035em;color:#fff0d2;text-shadow:0 0 40px #e6b87764}
-.intro-copy h1 em{color:#f3c998;font-weight:500}
-.intro-copy p{font-size:clamp(13px,1.5vw,21px);color:#e8e4d2;margin:20px 0 0;line-height:1.65;letter-spacing:.12em}
-.intro-rule{display:flex;align-items:center;justify-content:center;gap:10px;margin:18px 0 0;color:#e5be82}
-.intro-rule::before,.intro-rule::after{content:"";width:55px;height:1px;background:linear-gradient(90deg,transparent,#e9c18e9d)}
-.intro-rule::after{transform:rotate(180deg)}
-.intro-enter{position:absolute;bottom:max(11vh,calc(env(safe-area-inset-bottom) + 28px));left:0;right:0;display:flex;justify-content:center}
-.intro-enter button{display:flex;align-items:center;gap:10px;padding:11px 14px;color:#ffe7b9;background:#152933;border:1px solid #e4bf8d79;border-radius:7px;font-size:12px;animation:appear .48s ease both}
-.intro-enter button:hover,.intro-skip:hover{border-color:#f5cea0;background:#283c43}
-@keyframes appear{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@keyframes polar-drift{from{transform:translateX(-3%) rotate(-4deg)}to{transform:translateX(4%) rotate(3deg)}}
+.app[data-opening=true]{background:#000}
+.scene-shade,.topbar,.hero,.dock,.footer{transition:opacity 1.4s ease}
+.app[data-opening=true] :is(.scene-shade,.topbar,.hero,.dock,.footer){opacity:0}
+.app[data-opening=true] :is(.topbar,.hero,.dock,.footer),.app[data-opening=true] :is(.topbar,.hero,.dock,.footer) *{pointer-events:none!important}
+
+/* Password gate: black screen, one field (replaces the old intro and password screens). */
+.gate{position:absolute;z-index:9;inset:0;display:grid;place-items:center;background:#000}
+.gate-form{display:grid;justify-items:center;gap:12px;width:min(280px,76vw);transition:opacity 1.1s ease,filter 1.1s ease}
+.gate-form.is-leaving{opacity:0;filter:blur(4px)}
+.gate-form input{width:100%;padding:10px 2px;border:0;border-bottom:1px solid #ffffff33;border-radius:0;background:transparent;color:var(--snow);font-size:16px;line-height:1.4;letter-spacing:.22em;text-align:center;outline:none;transition:border-color .3s}
+.gate-form input::placeholder{color:#ffffff59;letter-spacing:.18em}
+.gate-form input:focus{border-bottom-color:#e9c58f99}
+.gate-form input[aria-invalid=true]{border-bottom-color:#e08a7a99}
+.gate-form input:disabled{opacity:.55}
+.gate-error{min-height:1.5em;margin:0;color:var(--berry);font-size:12px;letter-spacing:.08em}
+
+/* Skip link during the opening */
+.opening-skip{position:absolute;z-index:8;right:max(24px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:6px 4px;border:0;background:none;color:var(--mist);font-size:12px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:3px;cursor:pointer;animation:appear .8s ease 1s both}
+.opening-skip:hover{color:var(--frost)}
+@keyframes appear{from{opacity:0}to{opacity:1}}
 
 @media(max-width:1050px){
   .dock{right:max(20px,env(safe-area-inset-right))}
@@ -216,9 +216,6 @@ button svg{flex:none}
   .hand-preview{right:8px;bottom:max(88px,calc(env(safe-area-inset-bottom) + 72px))}
   .camera-feed{width:117px}
   .panel{width:min(420px,100vw)}
-  .intro-copy h1 em{display:block}
-  .intro-brand{left:13px}
-  .intro-skip{right:13px}
 }
 @media(max-width:759px) and (max-height:690px){
   .dock{bottom:31px}
