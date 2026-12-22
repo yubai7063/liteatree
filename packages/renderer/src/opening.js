@@ -20,6 +20,9 @@ const LAG = 0.5
 const CLIMB = 7
 const FOOT = 7.6 // the topper reaches the foot of the tree
 const LANDED = FOOT + CLIMB
+// When the tree is whole, the topper sets off a particle burst (scene.js); the background (sky, terrain, ground,
+// snow) reveals quickly with it (world), while the needles and gifts keep fading over the slower reveal.
+export const BURST_AT = LANDED + 0.3
 const PHASES = {
   points: [0.6, 2.0],
   trace: [1.7, 3.7],
@@ -30,10 +33,13 @@ const PHASES = {
   climb: [FOOT, LANDED],
   finish: [LANDED, LANDED + LAG],
   reveal: [LANDED + 0.1, LANDED + 2.1],
+  world: [BURST_AT, BURST_AT + 0.8],
   photos: [LANDED - 4.1, LANDED - 4.1 + 9.0],
 }
 export const OPENING_LENGTH = LANDED + 2.3
 const LITE_PACE = 0.65
+/** When the burst starts, in real seconds (lite runs the opening faster). */
+export const burstStart = lite => BURST_AT * (lite ? LITE_PACE : 1)
 // The topper starts at this size so it reads in the middle of the black screen, and climbs at CLIMB_SIZE,
 // both whatever its configured size.
 export const CLOSE_UP = 2.3
@@ -140,6 +146,7 @@ export function openingAt(t, lite = false) {
     settle: Math.min(1, Math.max(-TRAVEL, linear(s - LAG, p.climb))),
     finish: phase(s, p.finish),
     reveal: phase(s, p.reveal),
+    world: phase(s, p.world),
     photos: clamp(linear(s, p.photos)),
     done: s >= OPENING_LENGTH,
   }

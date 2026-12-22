@@ -7,11 +7,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
-import { burstCenterY, makeTree, startY, topperTop } from './tree'
+import { burstCenterY, makeTree, startY, topperCenter, topperTop } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
-import { BALL_SIZE, openingAt, photosLength } from './opening'
+import { BALL_SIZE, burstStart, openingAt, photosLength } from './opening'
 
 const idleHand={current:{x:.5,y:.5,present:false,gesture:'idle'}}
 const silence={current:0}
@@ -142,6 +142,74 @@ const snowFragment=`
   }
 `
 
+// Topper burst: when the tree is whole the topper throws a screen-filling shower of sparks that cool to the same
+// snow dots and drift down. bt is seconds since the burst; after about BURST_LIFE they are gone.
+const BURST_LIFE=7.2
+const burstVertex=`
+  uniform float bt, pixels, time;
+  uniform vec3 origin, warm, icy;
+  attribute float seed, size;
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main(){
+    float r1=fract(seed*73.13);
+    float r2=fract(seed*19.37);
+    float r3=fract(seed*41.71);
+    float s=seed*6.2831853;
+    float reach=4.+pow(r1,.75)*24.;
+    float dist=reach*(1.-exp(-bt*2.4));      // wide blast throws sparks across the whole viewport
+    vec3 dir=vec3(position.x*1.35,position.y,position.z*1.35);
+    vec3 p=origin+dir*dist;
+    float fall=max(0.,bt-.35);               // then they cool and drift down like snow, swaying
+    p.y-=fall*(.55+r2*.7)+fall*fall*.1;
+    float sway=smoothstep(.25,1.4,bt);
+    p.x+=sin(time*.55+s+p.y*.28)*(.32+r2*.55)*sway;
+    p.z+=cos(time*.46+s*1.3)*(.32+r2*.55)*sway;
+    float cool=smoothstep(.15,1.4,bt);
+    vColor=mix(warm,icy,cool);
+    float life=4.2+r3*2.8;
+    float fade=smoothstep(0.,.06,bt)*(1.-smoothstep(life-2.,life,bt))*smoothstep(-10.5,-6.5,p.y);
+    vAlpha=fade*mix(.95,.36+r1*.56,cool);
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    float sz=mix(size*2.,size*1.15,cool);
+    gl_PointSize=clamp(sz*pixels*40./max(2.,-mv.z),1.5,32.);
+    gl_Position=projectionMatrix*mv;
+  }
+`
+const burstFragment=`
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main(){
+    float r=length(gl_PointCoord-.5);
+    float a=(1.-smoothstep(.07,.48,r))*vAlpha;
+    if(a<.012)discard;
+    gl_FragColor=vec4(vColor,a);
+    #include <colorspace_fragment>
+  }
+`
+function topperBurst(count) {
+  const rng=random(9281), dirs=[], seeds=[], sizes=[], v=new T.Vector3()
+  for(let i=0;i<count;i++){
+    v.set(rng()*2-1,rng()*2-1,rng()*2-1)
+    if(v.lengthSq()<1e-4)v.set(0,1,0)
+    v.normalize(); v.y=v.y*.7+.12; v.normalize() // radiate wide in all directions so snowflakes fill the screen
+    dirs.push(v.x,v.y,v.z)
+    seeds.push(rng())
+    sizes.push(.9+Math.pow(rng(),3)*4.2)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(dirs,3))
+  geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
+  geo.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
+  const uniforms={bt:{value:-1},pixels:{value:1},time:{value:0},
+    origin:{value:new T.Vector3(0,8.2,0)},warm:{value:new T.Color('#fff0cf')},icy:{value:new T.Color().setRGB(.63,.81,1)}}
+  const points=new T.Points(geo,new T.ShaderMaterial({uniforms,vertexShader:burstVertex,fragmentShader:burstFragment,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}))
+  points.frustumCulled=false
+  points.visible=false
+  return points
+}
+
 const snowScale=(config)=>1+.4*Math.max(0,(config.weather.snow-.5)/.5)
 function snowfall(count,scale=1) {
   const rng=random(4817), points=[], sizes=[], seeds=[]
@@ -243,8 +311,9 @@ export function createWorld(element, initialConfig, options={}) {
   const gallery=makeGallery(reduce,renderer,{kind:lite?'lite':touch?'touch':'full',look:()=>config.tree,centerY:burstCenterY})
   tree.root.add(gallery.root)
   let snow=snowfall(snowCount(config,lite),snowScale(config))
+  const burstPoints=topperBurst(lite?450:touch?1000:2000)
   const field=ground()
-  scene.add(tree.root,snow,field.group)
+  scene.add(tree.root,snow,field.group,burstPoints)
   const hemisphere=new T.HemisphereLight('#b0e2f4','#323b36',1.23)
   scene.add(hemisphere)
   const cool=new T.DirectionalLight('#a0dfff',1.92)
@@ -291,6 +360,9 @@ export function createWorld(element, initialConfig, options={}) {
   let photosIn=skipAssemble?1:0
   // The ball the photos' stardust floats in: the opening's, kept until the photos hang.
   let strayCore=7
+  // Seconds since the topper burst (opening.js): -1 before it fires, counts on past the opening until the sparks die.
+  let burstClock=-1
+  const realBurstStart=burstStart(lite)
   let openingEnded=false, openingFrozen=false
   function endOpening() {
     if(openingEnded)return
@@ -459,10 +531,21 @@ export function createWorld(element, initialConfig, options={}) {
     level=fit(level,audio.current,6,dt)
     if(assemble<1) assemble=Math.min(1,assemble+dt/4.2)
     field.group.visible=config.theme!=='galaxy-dream'
-    const reveal=opening?opening.reveal:1
-    worldPass.veil.material.uniforms.opacity.value=1-reveal
-    field.glowMaterial.opacity=reveal
-    snow.material.uniforms.fade.value=reveal
+    // The background (sky, terrain, ground, snow) reveals quickly with the topper burst; needles and gifts keep the
+    // slower reveal (tree.js).
+    const world=opening?opening.world:1
+    worldPass.veil.material.uniforms.opacity.value=1-world
+    field.glowMaterial.opacity=world
+    snow.material.uniforms.fade.value=world
+    // The topper burst: fires when the opening reaches its moment, then runs on in real time past the opening's end.
+    if(openingTime!==null)burstClock=openingTime>=realBurstStart?openingTime-realBurstStart:-1
+    else if(burstClock>=0 && burstClock<BURST_LIFE)burstClock+=dt
+    burstPoints.visible=burstClock>=0 && burstClock<BURST_LIFE
+    if(burstPoints.visible){
+      const u=burstPoints.material.uniforms
+      u.bt.value=burstClock; u.time.value=time; u.pixels.value=pixels
+      u.origin.value.set(0,topperCenter(config.tree),0)
+    }
     if(opening)photosIn=opening.photos
     else if(assemble<.8)photosIn=0
     else if(photosIn<1)photosIn=Math.min(1,photosIn+dt/photosLength(lite))
@@ -470,7 +553,7 @@ export function createWorld(element, initialConfig, options={}) {
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
-    field.ringMaterial.opacity=(.18+Math.sin(time*.8)*.045)*reveal
+    field.ringMaterial.opacity=(.18+Math.sin(time*.8)*.045)*world
     if(opening || photosIn===0)strayCore=burstCore
     const hovered=gallery.frame(camera,opening?NO_INPUT:control,time,dt,tree.root.rotation.y,galleryView,photosIn,
       {core:strayCore,gather:opening?opening.gather:1,turn:opening?opening.turn:0,shown:T.MathUtils.smoothstep(assemble,.15,.5),time,pixels,audio:level})
@@ -524,9 +607,9 @@ export function createWorld(element, initialConfig, options={}) {
     setMode(next){ mode=next },
     replayOpening(){
       openingTime=0;openingFrozen=openingEnded=false
-      assemble=1
+      assemble=1;burstClock=-1
     },
-    skipOpening(){ if(openingTime!==null){openingTime=Infinity;photosIn=1} },
+    skipOpening(){ if(openingTime!==null){openingTime=Infinity;photosIn=1;burstClock=BURST_LIFE} },
     // Dev aid (not in index.d.ts): jump the opening to t seconds; freeze keeps it there for screenshots.
     seekOpening(t,freeze=false){ if(openingTime!==null){openingTime=t;openingFrozen=freeze} },
     setPaused(next){

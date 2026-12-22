@@ -442,6 +442,7 @@ const topperRest=size=>tipY+(topperY-tipY)*size
 // The glow grows slower than the topper, or it would swallow a large one.
 const glowScale=size=>Math.pow(size,.6)
 // Highest point of a topper at rest, for the portrait framing (scene.js); the orbit rings reach further than the rest.
+export function topperCenter({topperSize}) { return topperRest(topperSize) }
 export function topperTop({topper,topperSize}) { return tipY+(topper==='orbit'?1.9:1.5)*topperSize }
 
 // Opening sketch of a topper: its outline points light up one by one (lit 0..1), then a line traces
@@ -1041,7 +1042,7 @@ export function makeTree(lite, config) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
       galaxy?.burst(opening?1-Math.max(0,opening.settle):spread)
-      galaxy?.frame({time,dt,audio,pixels,turn:!reduce && previous.rotate,assemble,reveal:opening?opening.reveal:1})
+      galaxy?.frame({time,dt,audio,pixels,turn:!reduce && previous.rotate,assemble,reveal:opening?opening.world:1})
       if(opening) {
         openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},opening)
         return

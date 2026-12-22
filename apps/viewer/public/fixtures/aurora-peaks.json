@@ -1,1 +1,1 @@
-{ "version": 3, "theme": "aurora-peaks" }
+{ "version": 3, "theme": "aurora-peaks", "decor": { "boxes": 120 } }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { photoOpacity, strayShare } from './strays'
-import { TRAVEL, climbAt, climbTime, formEntry, homeAt, openingAt, openingLength, photoEntry } from './opening'
+import { BURST_AT, TRAVEL, burstStart, climbAt, climbTime, formEntry, homeAt, openingAt, openingLength, photoEntry } from './opening'
 
 describe('openingAt', () => {
   const length = openingLength(false)
@@ -8,11 +8,11 @@ describe('openingAt', () => {
   const reach = (key, value) => { for (let t = 0; t <= length; t += 0.01) if (at(t)[key] >= value) return t; return Infinity }
 
   it('starts on a black screen', () => {
-    expect(at(0)).toMatchObject({ points: 0, trace: 0, body: 0, drop: 0, climb: 0, settle: -TRAVEL, finish: 0, reveal: 0, done: false })
+    expect(at(0)).toMatchObject({ points: 0, trace: 0, body: 0, drop: 0, climb: 0, settle: -TRAVEL, finish: 0, reveal: 0, world: 0, done: false })
   })
 
   it('ends with everything in place', () => {
-    expect(at(length)).toMatchObject({ points: 1, trace: 1, body: 1, sketch: 0, gather: 1, drop: 1, climb: 1, settle: 1, finish: 1, reveal: 1, done: true })
+    expect(at(length)).toMatchObject({ points: 1, trace: 1, body: 1, sketch: 0, gather: 1, drop: 1, climb: 1, settle: 1, finish: 1, reveal: 1, world: 1, done: true })
   })
 
   it('runs the steps in order: points, trace, body, drop, climb, finish', () => {
@@ -84,11 +84,18 @@ describe('openingAt', () => {
     for (let y = 0; y <= 1; y += 0.05) expect(climbAt(climbTime(y))).toBeCloseTo(y, 6)
   })
 
+  it('reveals the background quickly with the topper burst', () => {
+    expect(at(BURST_AT - 0.01).world).toBe(0)
+    expect(at(BURST_AT + 0.4).world).toBeGreaterThan(0.4)
+    expect(at(BURST_AT + 0.85).world).toBe(1)
+    expect(burstStart(true)).toBeLessThan(burstStart(false))
+  })
+
   it('stays in range and never runs backwards', () => {
     let previous = at(0)
     for (let t = 0.05; t <= length + 1; t += 0.05) {
       const o = at(t)
-      for (const key of ['points', 'trace', 'body', 'gather', 'drop', 'climb', 'settle', 'finish', 'reveal']) {
+      for (const key of ['points', 'trace', 'body', 'gather', 'drop', 'climb', 'settle', 'finish', 'reveal', 'world']) {
         expect(o[key]).toBeGreaterThanOrEqual(previous[key])
         expect(o[key]).toBeLessThanOrEqual(1)
       }
