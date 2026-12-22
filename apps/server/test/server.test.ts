@@ -139,9 +139,11 @@ describe('single-tree local server', () => {
     expect(guestBody.canEdit).toBe(false)
     const guestCookie = (guestUnlock.headers.get('set-cookie') ?? '').split(';')[0]!
 
-    // Guest boot HTML marks canEdit: false
+    // Guest /api/config marks canEdit: false, while reopening / still prompts for password
+    const guestConfig = (await (await app.request('/api/config', { headers: { cookie: guestCookie } })).json()) as { canEdit: boolean }
+    expect(guestConfig.canEdit).toBe(false)
     const guestHtml = await (await app.request('/', { headers: { cookie: guestCookie } })).text()
-    expect(guestHtml).toContain('"locked":false,"canEdit":false')
+    expect(guestHtml).toContain('"locked":true,"canEdit":false')
 
     // Guest cannot edit config, upload audio, or delete media
     expect(
