@@ -64,7 +64,7 @@ describe('TreeConfig', () => {
     const old = structuredClone(DEFAULT_CONFIG) as any
     delete old.tree.accentEnabled; delete old.tree.colorMix; delete old.tree.accentBrightness
     delete old.tree.primaryEnabled; delete old.tree.primaryBrightness
-    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.tree.assemble; delete old.tree.burstSize; delete old.tree.topperSize; delete old.audio.autoplay
+    delete old.decor.garlandAccent; delete old.tree.rotate; delete old.tree.assemble; delete old.tree.burstSize; delete old.tree.topperSize; delete old.tree.topperBurst; delete old.audio.autoplay
     const config = resolveConfig({ ...old, theme: 'twilight-town' })
     expect(config.tree).toMatchObject({ accentEnabled: true, colorMix: 0.61, accentBrightness: 0.6 })
     expect(config.tree).toMatchObject({ primaryEnabled: true, primaryBrightness: 0.4 })
@@ -73,6 +73,7 @@ describe('TreeConfig', () => {
     expect(config.tree.assemble).toBe(true)
     expect(config.tree.burstSize).toBe(0.5)
     expect(config.tree.topperSize).toBe(1)
+    expect(config.tree.topperBurst).toBe(1)
     expect(config.audio.autoplay).toBe(true)
   })
 
@@ -83,6 +84,7 @@ describe('TreeConfig', () => {
     expect(() => resolveConfig({ tree: { assemble: 'yes' } })).toThrow()
     expect(() => resolveConfig({ tree: { burstSize: 1.1 } })).toThrow()
     expect(() => resolveConfig({ tree: { topperSize: 2.1 } })).toThrow()
+    expect(() => resolveConfig({ tree: { topperBurst: 2.1 } })).toThrow()
   })
 
   it('reads an old countdown without mode as a countdown', () => {

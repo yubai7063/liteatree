@@ -27,6 +27,7 @@ export const LIMITS = {
   particles: { min: 1000, max: 10000 },
   strands: { min: 3000, max: 40000 },
   topperSize: { min: 0.5, max: 2 },
+  topperBurst: { min: 0.3, max: 2 },
   ornaments: { min: 0, max: 600 },
 } as const
 
@@ -78,6 +79,8 @@ export const TreeConfigSchema = z.object({
     rotate: z.object({ enabled: z.boolean(), speed: unit }),
     // Opening animation: stardust, baubles and gifts swirl in and assemble the tree. Off shows the finished tree at once.
     assemble: z.boolean(),
+    // Reach scale of the topper particle burst at the end of the opening (1 = full-screen default, renderer scene.js).
+    topperBurst: z.number().min(LIMITS.topperBurst.min).max(LIMITS.topperBurst.max),
     // Size of the burst ball: 0..1 scales its core and outer shell by 0.9..1.8 (renderer scene.js sizeBurst).
     burstSize: unit,
   }),

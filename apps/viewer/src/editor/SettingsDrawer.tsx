@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { CloudSnow, Images, Music, Palette, TreePine, Type, X, type LucideIcon } from 'lucide-react'
+import { CloudSnow, Gift, Images, Music, Palette, Sparkles, TreePine, Type, X, type LucideIcon } from 'lucide-react'
 import type { TreeConfig } from '@tree/config'
-import { ScenePane, ThemePane, TreePane } from './LookPanes'
+import { DecorPane, MotionPane, ScenePane, ThemePane, TreePane } from './LookPanes'
 import { MusicPane } from './MusicPane'
 import { PhotosPane } from './PhotosPane'
 import { TextPane } from './TextPane'
@@ -11,12 +11,14 @@ import './drawer.css'
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
-type TabId = 'theme' | 'scene' | 'tree' | 'text' | 'photos' | 'music'
+type TabId = 'theme' | 'scene' | 'tree' | 'decor' | 'motion' | 'text' | 'photos' | 'music'
 
 const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: 'theme', label: '主题', icon: Palette },
   { id: 'scene', label: '场景', icon: CloudSnow },
-  { id: 'tree', label: '树与装饰', icon: TreePine },
+  { id: 'tree', label: '树身', icon: TreePine },
+  { id: 'decor', label: '装饰', icon: Gift },
+  { id: 'motion', label: '动效', icon: Sparkles },
   { id: 'text', label: '文字', icon: Type },
   { id: 'photos', label: '相册', icon: Images },
   { id: 'music', label: '音乐', icon: Music },
@@ -90,7 +92,9 @@ export function SettingsDrawer({
         <div className="pane" id="drawer-pane" role="tabpanel" aria-labelledby={'tab-' + tab} ref={paneRef}>
           {tab === 'theme' && <ThemePane config={config} edit={edit} />}
           {tab === 'scene' && <ScenePane config={config} edit={edit} />}
-          {tab === 'tree' && <TreePane config={config} edit={edit} onReplayOpening={onReplayOpening} />}
+          {tab === 'tree' && <TreePane config={config} edit={edit} />}
+          {tab === 'decor' && <DecorPane config={config} edit={edit} />}
+          {tab === 'motion' && <MotionPane config={config} edit={edit} onReplayOpening={onReplayOpening} />}
           {tab === 'text' && <TextPane config={config} edit={edit} />}
           {tab === 'photos' && <PhotosPane config={config} edit={edit} onRemoved={onRemoveMedia} />}
           {tab === 'music' && <MusicPane config={config} edit={edit} onRemoved={onRemoveMedia} />}

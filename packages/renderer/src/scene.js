@@ -146,7 +146,7 @@ const snowFragment=`
 // snow dots and drift down. bt is seconds since the burst; after about BURST_LIFE they are gone.
 const BURST_LIFE=7.2
 const burstVertex=`
-  uniform float bt, pixels, time;
+  uniform float bt, pixels, time, scale;
   uniform vec3 origin, warm, icy;
   attribute float seed, size;
   varying vec3 vColor;
@@ -156,7 +156,7 @@ const burstVertex=`
     float r2=fract(seed*19.37);
     float r3=fract(seed*41.71);
     float s=seed*6.2831853;
-    float reach=4.+pow(r1,.75)*24.;
+    float reach=(4.+pow(r1,.75)*24.)*scale;
     float dist=reach*(1.-exp(-bt*2.4));      // wide blast throws sparks across the whole viewport
     vec3 dir=vec3(position.x*1.35,position.y,position.z*1.35);
     vec3 p=origin+dir*dist;
@@ -201,7 +201,7 @@ function topperBurst(count) {
   geo.setAttribute('position',new T.Float32BufferAttribute(dirs,3))
   geo.setAttribute('seed',new T.Float32BufferAttribute(seeds,1))
   geo.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
-  const uniforms={bt:{value:-1},pixels:{value:1},time:{value:0},
+  const uniforms={bt:{value:-1},pixels:{value:1},time:{value:0},scale:{value:1},
     origin:{value:new T.Vector3(0,8.2,0)},warm:{value:new T.Color('#fff0cf')},icy:{value:new T.Color().setRGB(.63,.81,1)}}
   const points=new T.Points(geo,new T.ShaderMaterial({uniforms,vertexShader:burstVertex,fragmentShader:burstFragment,
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}))
@@ -543,7 +543,7 @@ export function createWorld(element, initialConfig, options={}) {
     burstPoints.visible=burstClock>=0 && burstClock<BURST_LIFE
     if(burstPoints.visible){
       const u=burstPoints.material.uniforms
-      u.bt.value=burstClock; u.time.value=time; u.pixels.value=pixels
+      u.bt.value=burstClock; u.time.value=time; u.pixels.value=pixels; u.scale.value=config.tree.topperBurst??1
       u.origin.value.set(0,topperCenter(config.tree),0)
     }
     if(opening)photosIn=opening.photos

@@ -38,7 +38,7 @@ export function ThemePane({ config, edit }: PaneProps) {
         <div className="head">
           <span className="ic warn"><Palette className="ico" aria-hidden /></span>
           <div><h2 id="theme-q">换成「{THEME_LABELS[asking]}」？</h2>
-            <p>天空、远景、树和装饰的颜色会换成这套主题的样子，之前在「场景」和「树与装饰」里的调整会被重置。文字、照片和音乐不受影响。</p></div>
+            <p>天空、远景、树和装饰的颜色会换成这套主题的样子，之前在「场景」「树身」「装饰」和「动效」里的调整会被重置。文字、照片和音乐不受影响。</p></div>
         </div>
         <div className="actions">
           <button type="button" className="btn quiet" onClick={() => setAsking(null)}>取消</button>
@@ -149,7 +149,7 @@ function SkyLayers({ config, edit }: PaneProps) {
 }
 
 export function ScenePane({ config, edit }: PaneProps) {
-  const { terrain, weather, effects } = config
+  const { terrain, weather } = config
   return <>
     <h3>场景</h3>
     <p className="lede">天空、远景和天气。</p>
@@ -164,22 +164,16 @@ export function ScenePane({ config, edit }: PaneProps) {
         options={[{ value: 'mountains', label: '雪山' }, { value: 'forest', label: '森林' }, { value: 'town', label: '小镇' }, { value: 'none', label: '无' }]} />
     </section>
     <section className="grp">
-      <h4>天气与光效</h4>
+      <h4>天气</h4>
       <Range label="雪量" value={weather.snow} min={0} max={1} step={0.05} display={weather.snow === 0 ? '不下雪' : level(weather.snow, ['小', '中', '大', '暴雪'])}
         onChange={snow => edit(c => ({ ...c, weather: { snow } }))} />
-      <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} display={effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
-        disabled={effects.lite}
-        onChange={bloom => edit(c => ({ ...c, effects: { ...c.effects, bloom } }))} />
-      <Layer title="轻量模式 (Lite)" hint="关闭辉光后处理并降低粒子与几何体精度，设备发烫或掉帧时可开启" on={effects.lite}
-        onToggle={lite => edit(c => ({ ...c, effects: { ...c.effects, lite } }))} />
     </section>
   </>
 }
 
-export function TreePane({ config, edit, onReplayOpening }: PaneProps & { onReplayOpening: () => void }) {
-  const { tree, decor } = config
+export function TreePane({ config, edit }: PaneProps) {
+  const { tree } = config
   const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
-  const setDecor = (patch: Partial<TreeConfig['decor']>) => edit(c => ({ ...c, decor: { ...c.decor, ...patch } }))
   // Linked shares of the coloured stardust: primary colorMix, accent 1 − colorMix. A colour switched off hands the
   // whole coloured part to the other; both sliders then show that fixed split and are disabled.
   const linked = tree.primaryEnabled && tree.accentEnabled
@@ -188,10 +182,21 @@ export function TreePane({ config, edit, onReplayOpening }: PaneProps & { onRepl
   const setMix = (primary: number) => setTree({ colorMix: Math.round(Math.min(1, Math.max(0, primary)) * 100) / 100 })
   const percent = (v: number) => `${Math.round(v * 100)}%`
   return <>
-    <h3>树与装饰</h3>
-    <p className="lede">改动会立刻出现在预览里。</p>
+    <h3>树身</h3>
+    <p className="lede">针叶、星尘密度和树身配色，改动会立刻出现在预览里。</p>
     <section className="grp">
-      <h4>树</h4>
+      <h4>形态</h4>
+      <div className="field"><span className="label">针叶</span>
+        <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
+          options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }, { value: 'none', label: '无' }]} />
+      </div>
+      {config.theme === 'galaxy-dream' ? <Range label="树身粒子" value={tree.strands} min={LIMITS.strands.min} max={LIMITS.strands.max} step={1000}
+        display={tree.strands.toLocaleString('en-US')} onChange={strands => setTree({ strands })} />
+      : <Range label="星尘密度" value={tree.particles} min={LIMITS.particles.min} max={LIMITS.particles.max} step={500}
+        display={tree.particles.toLocaleString('en-US')} onChange={particles => setTree({ particles })} />}
+    </section>
+    <section className="grp">
+      <h4>星尘配色</h4>
       <div className="colorset">
         <Swatches label="主色" list={primaries(config)} value={tree.primary} onChange={primary => setTree({ primary })} />
         <Layer title="主色星尘" hint="星尘里的主要颜色" on={tree.primaryEnabled} onToggle={primaryEnabled => setTree({ primaryEnabled })}>
@@ -212,32 +217,25 @@ export function TreePane({ config, edit, onReplayOpening }: PaneProps & { onRepl
         <Range label="点缀占比" value={accentPart} min={0} max={1} step={0.01} disabled={!linked}
           display={percent(accentPart)} onChange={v => setMix(1 - v)} />
       </Layer>
-      <div className="field"><span className="label">针叶</span>
-        <Seg label="针叶" value={tree.needles} onChange={needles => setTree({ needles })}
-          options={[{ value: 'spruce', label: '云杉' }, { value: 'frost', label: '雪凇' }, { value: 'emerald', label: '翡翠' }, { value: 'none', label: '无' }]} />
-      </div>
-      {config.theme === 'galaxy-dream' ? <Range label="树身粒子" value={tree.strands} min={LIMITS.strands.min} max={LIMITS.strands.max} step={1000}
-        display={tree.strands.toLocaleString('en-US')} onChange={strands => setTree({ strands })} />
-      : <Range label="星尘密度" value={tree.particles} min={LIMITS.particles.min} max={LIMITS.particles.max} step={500}
-        display={tree.particles.toLocaleString('en-US')} onChange={particles => setTree({ particles })} />}
-      <div className="field"><span className="label">树顶</span>
+    </section>
+  </>
+}
+
+export function DecorPane({ config, edit }: PaneProps) {
+  const { tree, decor } = config
+  const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
+  const setDecor = (patch: Partial<TreeConfig['decor']>) => edit(c => ({ ...c, decor: { ...c.decor, ...patch } }))
+  return <>
+    <h3>装饰</h3>
+    <p className="lede">树顶、礼盒、彩球和灯串。</p>
+    <section className="grp">
+      <h4>树顶</h4>
+      <div className="field"><span className="label">树顶形状</span>
         <Seg label="树顶" value={tree.topper} onChange={topper => setTree({ topper })}
           options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }, { value: 'orbit', label: '星环', icon: Orbit }]} />
       </div>
       <Range label="树顶大小" value={tree.topperSize} min={LIMITS.topperSize.min} max={LIMITS.topperSize.max} step={0.05}
         display={tree.topperSize === 1 ? '默认' : `${Math.round(tree.topperSize * 100)}%`} onChange={topperSize => setTree({ topperSize })} />
-      <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
-        onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
-        <Range label="旋转速度" value={tree.rotate.speed} min={0} max={1} step={0.05}
-          display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
-          onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
-      </Layer>
-      <Range label="绽放范围" value={tree.burstSize} min={0} max={1} step={0.05}
-        display={tree.burstSize === 0.5 ? '默认' : level(tree.burstSize, ['较小', '略小', '较大', '很大'])}
-        onChange={burstSize => setTree({ burstSize })} />
-      <Layer title="开场动画" hint="打开页面时先点亮树顶，再由它盘旋而上，带着星光、彩球和礼物聚拢成树；关掉后直接显示完整的树" on={tree.assemble}
-        onToggle={assemble => setTree({ assemble })} />
-      <button type="button" className="btn quiet" style={{ width: '100%' }} onClick={onReplayOpening}>重播开场动画</button>
     </section>
     <section className="grp">
       <h4>礼盒与彩球</h4>
@@ -257,6 +255,45 @@ export function TreePane({ config, edit, onReplayOpening }: PaneProps & { onRepl
         <Range label="跟随比例" value={decor.garlandAccent.share} min={0} max={1} step={0.05}
           display={`${Math.round(decor.garlandAccent.share * 100)}%`} onChange={share => setDecor({ garlandAccent: { ...decor.garlandAccent, share } })} />
       </Layer>}
+    </section>
+  </>
+}
+
+export function MotionPane({ config, edit, onReplayOpening }: PaneProps & { onReplayOpening: () => void }) {
+  const { tree, effects } = config
+  const setTree = (patch: Partial<TreeConfig['tree']>) => edit(c => ({ ...c, tree: { ...c.tree, ...patch } }))
+  return <>
+    <h3>动效</h3>
+    <p className="lede">开场动画、旋转绽放和画面光效。</p>
+    <section className="grp">
+      <h4>开场动画</h4>
+      <Layer title="开场动画" hint="打开页面时先点亮树顶，再由它盘旋而上，带着星光、彩球和礼物聚拢成树；关掉后直接显示完整的树" on={tree.assemble}
+        onToggle={assemble => setTree({ assemble })}>
+        <Range label="爆炸大小" value={tree.topperBurst} min={LIMITS.topperBurst.min} max={LIMITS.topperBurst.max} step={0.05}
+          display={tree.topperBurst === 1 ? '默认' : `${Math.round(tree.topperBurst * 100)}%`}
+          onChange={topperBurst => setTree({ topperBurst })} />
+      </Layer>
+      <button type="button" className="btn quiet" style={{ width: '100%' }} onClick={onReplayOpening}>重播开场动画</button>
+    </section>
+    <section className="grp">
+      <h4>旋转与绽放</h4>
+      <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
+        onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
+        <Range label="旋转速度" value={tree.rotate.speed} min={0} max={1} step={0.05}
+          display={tree.rotate.speed === 0.5 ? '默认' : level(tree.rotate.speed, ['很慢', '较慢', '较快', '很快'])}
+          onChange={speed => setTree({ rotate: { ...tree.rotate, speed } })} />
+      </Layer>
+      <Range label="绽放范围" value={tree.burstSize} min={0} max={1} step={0.05}
+        display={tree.burstSize === 0.5 ? '默认' : level(tree.burstSize, ['较小', '略小', '较大', '很大'])}
+        onChange={burstSize => setTree({ burstSize })} />
+    </section>
+    <section className="grp">
+      <h4>画面光效</h4>
+      <Range label="辉光" value={effects.bloom} min={0} max={1} step={0.01} display={effects.bloom === 0 ? '关' : level(effects.bloom, ['柔和', '明亮', '耀眼'])}
+        disabled={effects.lite}
+        onChange={bloom => edit(c => ({ ...c, effects: { ...c.effects, bloom } }))} />
+      <Layer title="轻量模式 (Lite)" hint="关闭辉光后处理并降低粒子与几何体精度，设备发烫或掉帧时可开启" on={effects.lite}
+        onToggle={lite => edit(c => ({ ...c, effects: { ...c.effects, lite } }))} />
     </section>
   </>
 }

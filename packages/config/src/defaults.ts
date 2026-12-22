@@ -45,6 +45,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     topperSize: 1,
     rotate: { enabled: true, speed: 0.5 },
     assemble: true,
+    topperBurst: 1,
     // 0.5 = 1.35x the ball first shipped on 2026-12-10.
     burstSize: 0.5,
   },
