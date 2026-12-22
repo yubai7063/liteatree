@@ -296,7 +296,7 @@ function App({ initialBoot }) {
     loadScene().then(() => {
       if (cancelled) return
       setEngineReady(true)
-      if (shouldPreload) setLoadProgress(prev => Math.max(prev, 0.35))
+      if (shouldPreload) setLoadProgress(prev => Math.max(prev, 0.5))
     }).catch(() => {})
     return () => { cancelled = true }
   }, [shouldPreload])
@@ -320,7 +320,7 @@ function App({ initialBoot }) {
     loadScene().then(({ createWorld }) => {
       if (cancelled || !view.current) return
       setEngineReady(true)
-      if (shouldPreload) bump(0.35)
+      if (shouldPreload) bump(0.5)
       world.current = createWorld(view.current, latestConfig.current, {
         mode: 'view',
         lite,
@@ -334,7 +334,7 @@ function App({ initialBoot }) {
         preload: shouldPreload,
         autoStart: !gateRef.current,
         onProgress: p => {
-          if (!cancelled && shouldPreload) bump(0.35 + p * 0.65)
+          if (!cancelled && shouldPreload) bump(0.5 + p * 0.5)
         },
         onReady: () => {
           if (cancelled) return
