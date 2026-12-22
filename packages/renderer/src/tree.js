@@ -700,6 +700,105 @@ function animateOrnaments(parts, motion) {
   }
 }
 
+// Each gift box is built from a small cloud of stardust that gathers into its volume while the tree assembles
+// (gather), then fades as the solid gift materializes out of it (reveal). A face-biased spread reads as a box.
+const BOX_DUST_PER = 16
+const boxDustVertex = `
+  uniform float gather, reveal, time, pixels, shown;
+  attribute vec3 start;
+  attribute vec3 target;
+  attribute vec3 tint;
+  attribute float seed, delay;
+  varying vec3 vColor;
+  varying float vLight;
+  void main(){
+    float s=seed*6.283185;
+    float g=clamp((gather-delay*.45)/.55,0.,1.);
+    g=g*g*(3.-2.*g);
+    vec3 drift=start+vec3(sin(time*.6+s),cos(time*.5+s*1.3),sin(time*.55+s*.7))*.16*(1.-g);
+    vec3 p=mix(drift,target,g);
+    float r=clamp((reveal-delay*.35)/.5,0.,1.);
+    float wave=.5+.5*sin(time*(1.2+seed*3.)+s);
+    vColor=tint*(.7+.55*wave);
+    vLight=shown*smoothstep(0.,.4,g)*(1.-smoothstep(.15,1.,r));
+    vec4 mv=modelViewMatrix*vec4(p,1.);
+    float sz=mix(2.0,3.3,g)*(1.-r*.5);
+    gl_PointSize=clamp(sz*pixels*34./max(1.,-mv.z),1.,42.);
+    gl_Position=projectionMatrix*mv;
+  }
+`
+const boxDustFragment = `
+  varying vec3 vColor;
+  varying float vLight;
+  void main(){
+    if(vLight<.002)discard;
+    float d=length(gl_PointCoord*2.-1.);
+    float core=exp(-d*d*16.);
+    float light=exp(-d*d*4.5)*.6+core*.7-.006;
+    if(light<=0.)discard;
+    gl_FragColor=vec4(vColor*(1.+core*.5),light*vLight);
+    #include <colorspace_fragment>
+  }
+`
+/** boxShape: per box { bx,by,bz,size,tall,rot } in tree-local space. Dust lives in the boxes group with them. */
+function makeBoxDust(boxShape) {
+  const rng=random(51973)
+  const cap=boxShape.length
+  const n=cap*BOX_DUST_PER
+  const start=new Float32Array(n*3), target=new Float32Array(n*3), tint=new Float32Array(n*3)
+  const seed=new Float32Array(n), delay=new Float32Array(n)
+  const dir=new T.Vector3()
+  for(let i=0;i<cap;i++){
+    const {bx,by,bz,size,tall,rot}=boxShape[i]
+    const cr=Math.cos(rot), sr=Math.sin(rot)
+    for(let p=0;p<BOX_DUST_PER;p++){
+      const j=i*BOX_DUST_PER+p
+      let u=rng()-.5, v=rng()-.5, w=rng()-.5
+      const face=Math.floor(rng()*3), snap=rng()<.5?-.5:.5 // bias one coord to a face, so the cloud reads as a box
+      if(face===0)u=snap; else if(face===1)v=snap; else w=snap
+      const lx=u*size, ly=v*tall, lz=w*size
+      const tx=bx+lx*cr-lz*sr, ty=by+ly, tz=bz+lx*sr+lz*cr
+      target[j*3]=tx; target[j*3+1]=ty; target[j*3+2]=tz
+      // drift anchor: a loose puff around the gift, so the dust condenses in place instead of flying in from afar
+      dir.set(rng()-.5,rng()-.5,rng()-.5).normalize()
+      const reach=size*1.3+.5+rng()*.6
+      start[j*3]=tx+dir.x*reach
+      start[j*3+1]=Math.max(startY-.2,ty+dir.y*reach*.8)
+      start[j*3+2]=tz+dir.z*reach
+      seed[j]=rng()
+      delay[j]=rng()
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('start',new T.Float32BufferAttribute(start,3))
+  geometry.setAttribute('target',new T.Float32BufferAttribute(target,3))
+  geometry.setAttribute('tint',new T.Float32BufferAttribute(tint,3))
+  geometry.setAttribute('seed',new T.Float32BufferAttribute(seed,1))
+  geometry.setAttribute('delay',new T.Float32BufferAttribute(delay,1))
+  geometry.setDrawRange(0,0)
+  const uniforms={gather:{value:1},reveal:{value:1},time:{value:0},pixels:{value:1},shown:{value:1}}
+  const material=new T.ShaderMaterial({uniforms,vertexShader:boxDustVertex,fragmentShader:boxDustFragment,
+    transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
+  const points=new T.Points(geometry,material)
+  points.frustumCulled=false
+  points.visible=false
+  const tintAttr=geometry.getAttribute('tint')
+  return {
+    points,
+    /** Tints each gift's dust like its wrap and draws only the active gifts. */
+    recolor(boxRows, count, red, green, pearl) {
+      for(let i=0;i<cap;i++){
+        const k=boxRows[i], hex=k>.86?pearl:k>.49?green:red
+        for(let p=0;p<BOX_DUST_PER;p++){const j=i*BOX_DUST_PER+p; tintAttr.setXYZ(j,hex.r,hex.g,hex.b)}
+      }
+      tintAttr.needsUpdate=true
+      geometry.setDrawRange(0,count*BOX_DUST_PER)
+    },
+    frame(state){ for(const k in state)uniforms[k].value=state[k] },
+    dispose(){ geometry.dispose(); material.dispose() },
+  }
+}
+
 function decorations(lite) {
   const rng=random(69917)
   const burstRng=random(86147)
@@ -709,6 +808,10 @@ function decorations(lite) {
   const metal=new T.MeshStandardMaterial({color:'#f7bb64',metalness:.79,roughness:.29,envMapIntensity:1.22})
   const wrap=new T.MeshStandardMaterial({roughness:.48,metalness:.37,envMapIntensity:.95})
   const ribbon=new T.MeshStandardMaterial({roughness:.34,metalness:.52,envMapIntensity:1.15})
+  // The gift meshes materialize out of their own stardust: the noise dissolve carves them in as the dust fades.
+  const boxDissolve={value:0}
+  dissolveDuringBurst(wrap,boxDissolve)
+  dissolveDuringBurst(ribbon,boxDissolve)
   const caps=seedInstances(new T.CylinderGeometry(.49,.55,.38,9),metal,600)
   const balls=seedInstances(new T.SphereGeometry(1,lite?9:14,lite?7:10),ballMaterial,600)
   const bands=seedInstances(new T.TorusGeometry(1.005,.026,5,14),metal,600)
@@ -716,7 +819,7 @@ function decorations(lite) {
   const ribbonA=seedInstances(new T.BoxGeometry(1,1,1),ribbon,600)
   const ribbonB=seedInstances(new T.BoxGeometry(1,1,1),ribbon,600)
   const knots=seedInstances(new T.TorusGeometry(.26,.085,6,10),ribbon,1200)
-  const ballRows=[], boxRows=[], ballMotion=[], boxMotion=[]
+  const ballRows=[], boxRows=[], ballMotion=[], boxMotion=[], boxShape=[]
   for(let i=0;i<600;i++) {
     const k=.112+Math.pow(rng(),1.14)*.79, a=rng()*TAU
     const r=widthAt(k)*(.86+rng()*.16), s=(i<30?.17:.08)+Math.pow(rng(),1.7)*(i<30?.20:.16)
@@ -743,8 +846,11 @@ function decorations(lite) {
     }
     boxRows.push(rng())
     boxMotion.push(ornamentMotion(new T.Vector3(bx,by,bz),burstRng,ballRng,1.8))
+    boxShape.push({bx,by,bz,size,tall,rot})
   }
   boxes.add(packageWrap,ribbonA,ribbonB,knots)
+  const dust=lite?null:makeBoxDust(boxShape)
+  if(dust)boxes.add(dust.points)
   baubles.add(balls,caps,bands)
   const animateBalls=animateOrnaments([[balls],[caps],[bands]],ballMotion)
   const animateBoxes=animateOrnaments([[packageWrap],[ribbonA],[ribbonB],[knots,2]],boxMotion)
@@ -768,11 +874,15 @@ function decorations(lite) {
     packageWrap.count=ribbonA.count=ribbonB.count=config.boxes
     knots.count=config.boxes*2
     for(const mesh of [balls,packageWrap,ribbonA,ribbonB,knots]) if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+    dust?.recolor(boxRows,config.boxes,red,green,pearl)
   }
-  return { boxes, baubles, update, frame(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0) {
-    animateBalls(balls.count,spread,core,vortex,gather,settle,turn)
-    animateBoxes(packageWrap.count,spread,core,vortex,gather,settle,turn)
-  } }
+  const frameBaubles=(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0)=>animateBalls(balls.count,spread,core,vortex,gather,settle,turn)
+  const frameBoxes=(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0)=>animateBoxes(packageWrap.count,spread,core,vortex,gather,settle,turn)
+  return { boxes, baubles, dust, boxDissolve, update, frameBaubles, frameBoxes,
+    frame(spread,core,vortex=0,gather=1,settle=SETTLE_OFF,turn=0) {
+      frameBaubles(spread,core,vortex,gather,settle,turn)
+      frameBoxes(spread,core,vortex,gather,settle,turn)
+    } }
 }
 
 // TreeConfig.tree.rotate.speed 0..1 → rad/s, 0.03 (about 3.5 min a turn) to 0.48 (13 s); 0.5 is upstream's 0.12.
@@ -854,10 +964,20 @@ export function makeTree(lite, config) {
     foliage.scale.set(crownWidth,1,crownWidth)
     bulbs.group.visible=hasGarland() && o.climb>0
     bulbs.grow(o.climb)
-    jewelry.baubles.visible=jewelry.boxes.visible=o.gather>0
+    jewelry.baubles.visible=o.gather>0
     jewelry.baubles.scale.setScalar(1)
+    jewelry.frameBaubles(1,burstCore,0,o.gather,o.settle,o.turn)
+    // The gifts stay at the foot and build out of their own stardust (settle gathers it), then the noise dissolve
+    // carves the solid gifts in as the dust fades (reveal).
     jewelry.boxes.scale.setScalar(1)
-    jewelry.frame(1,burstCore,0,o.gather,o.settle,o.turn)
+    jewelry.frameBoxes(0,burstCore)
+    // The group stays visible so its dust renders; the dissolve alone hides the solid gifts until they materialize.
+    jewelry.boxes.visible=o.gather>0
+    jewelry.boxDissolve.value=1-T.MathUtils.smoothstep(o.reveal,0,.85)
+    if(jewelry.dust) {
+      jewelry.dust.points.visible=o.gather>0 && o.reveal<.999
+      jewelry.dust.frame({gather:T.MathUtils.clamp(o.settle,0,1),reveal:o.reveal,time,pixels,shown:1})
+    }
     // The topper drops from its close-up to the foot of the spiral, flies up it and lands on the tip.
     topper.group.visible=o.points>0
     // The drop itself ends at speed; the shrinking and the sway ease out.
@@ -897,6 +1017,8 @@ export function makeTree(lite, config) {
   function resetOpening() {
     if(!wasOpening)return
     wasOpening=false
+    jewelry.boxDissolve.value=0
+    if(jewelry.dust)jewelry.dust.points.visible=false
     topper.group.position.set(0,0,0)
     bulbs.grow(1)
     topper.setBody(1)
