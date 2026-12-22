@@ -26,6 +26,7 @@ export const LIMITS = {
   tracks: 5,
   particles: { min: 1000, max: 10000 },
   strands: { min: 3000, max: 40000 },
+  topperSize: { min: 0.5, max: 2 },
   ornaments: { min: 0, max: 600 },
 } as const
 
@@ -71,6 +72,8 @@ export const TreeConfigSchema = z.object({
     // 鎏金星河 only: light points weaving the body of the tree, in place of `particles` (renderer galaxy.js).
     strands: z.number().int().min(LIMITS.strands.min).max(LIMITS.strands.max),
     topper: z.enum(TOPPERS),
+    // Scale of the topper, 1 = the upstream size. It grows upwards from the tip of the tree.
+    topperSize: z.number().min(LIMITS.topperSize.min).max(LIMITS.topperSize.max),
     // Auto-rotation; speed 0..1 maps to 0.03..0.48 rad/s, 0.5 being the upstream 0.12 (renderer tree.js).
     rotate: z.object({ enabled: z.boolean(), speed: unit }),
     // Opening animation: stardust, baubles and gifts swirl in and assemble the tree. Off shows the finished tree at once.

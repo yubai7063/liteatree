@@ -42,6 +42,7 @@ export const DEFAULT_CONFIG: TreeConfig = {
     particles: 6000,
     strands: 9000,
     topper: 'star',
+    topperSize: 1,
     rotate: { enabled: true, speed: 0.5 },
     assemble: true,
     // 0.5 = 1.35x the ball first shipped on 2026-12-10.

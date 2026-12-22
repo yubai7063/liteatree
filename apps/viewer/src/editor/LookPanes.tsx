@@ -224,6 +224,8 @@ export function TreePane({ config, edit }: PaneProps) {
         <Seg label="树顶" value={tree.topper} onChange={topper => setTree({ topper })}
           options={[{ value: 'star', label: '星星', icon: Star }, { value: 'snowflake', label: '雪花', icon: Snowflake }, { value: 'heart', label: '爱心', icon: Heart }, { value: 'orbit', label: '星环', icon: Orbit }]} />
       </div>
+      <Range label="树顶大小" value={tree.topperSize} min={LIMITS.topperSize.min} max={LIMITS.topperSize.max} step={0.05}
+        display={tree.topperSize === 1 ? '默认' : `${Math.round(tree.topperSize * 100)}%`} onChange={topperSize => setTree({ topperSize })} />
       <Layer title="自动旋转" hint="关掉后树静止，访客仍可拖动或用手势转动" on={tree.rotate.enabled}
         onToggle={enabled => setTree({ rotate: { ...tree.rotate, enabled } })}>
         <Range label="旋转速度" value={tree.rotate.speed} min={0} max={1} step={0.05}

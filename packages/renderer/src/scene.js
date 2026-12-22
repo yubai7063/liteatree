@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { makeSky } from './sky'
 import { random } from './random'
-import { burstCenterY, makeTree, startY } from './tree'
+import { burstCenterY, makeTree, startY, topperTop } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
@@ -31,7 +31,7 @@ export function treeSettings(config, lite) {
     accentEnabled:tree.accentEnabled, accentBrightness:tree.accentBrightness,
     garlandAccent:decor.garlandAccent.enabled, garlandAccentShare:decor.garlandAccent.share,
     box1:decor.boxColors[0], box2:decor.boxColors[1], bellColor:decor.bellColor,
-    needles:tree.needles, topper:tree.topper, garland:decor.garland,
+    needles:tree.needles, topper:tree.topper, topperSize:tree.topperSize, garland:decor.garland,
     rotate:tree.rotate.enabled, rotateSpeed:tree.rotate.speed,
     style:config.theme==='galaxy-dream'?'galaxy':'classic',
   }
@@ -201,14 +201,15 @@ export function createWorld(element, initialConfig, options={}) {
   const fitTarget=controls.target.clone()
   const fitDirection=new T.Vector3(0,2.71,42).normalize()
   const fitCamera=new T.PerspectiveCamera(40,1,.3,150)
-  // Topper tip, the gift pile's lowest front edge, and its left and right sides
-  // (tree.js: topper at startY+height+.57 ≈ 8.17 plus radius ~1; boxes stand on
+  // Topper tip (topperTop, tree.js), the gift pile's lowest front edge, and its left and right sides
+  // (tree.js: boxes stand on
   // startY-.41, about 90% within 6.6 of the trunk, half within 5.8).
-  // 鎏金星河's galaxy disc is wider than the gift pile, so the disc and the orbit topper set its outline (galaxy.js).
-  const CLASSIC_FIT=[new T.Vector3(0,9.1,0),new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
+  // 鎏金星河's galaxy disc is wider than the gift pile, so the disc sets its outline (galaxy.js).
+  const CLASSIC_FIT=[new T.Vector3(0,-5.95,6.6),new T.Vector3(-5.8,-5.95,0),new T.Vector3(5.8,-5.95,0)]
   const GALAXY_FIT=GALAXY_FIT_POINTS.map(p=>new T.Vector3(...p))
   const fitStyle=next=>treeSettings(next,lite).style
-  let fitPoints=fitStyle(config)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
+  const outline=next=>[new T.Vector3(0,topperTop(next.tree),0),...(fitStyle(next)==='galaxy'?GALAXY_FIT:CLASSIC_FIT)]
+  let fitPoints=outline(config)
   const fitPoint=new T.Vector3()
   function measureFit(distance,w,h) {
     fitCamera.position.copy(fitTarget).addScaledVector(fitDirection,distance)
@@ -487,8 +488,8 @@ export function createWorld(element, initialConfig, options={}) {
     const previous=config
     config=next
     tree.update(treeSettings(next,lite))
-    if(fitStyle(next)!==fitStyle(previous)) {
-      fitPoints=fitStyle(next)==='galaxy'?GALAXY_FIT:CLASSIC_FIT
+    if(fitStyle(next)!==fitStyle(previous) || topperTop(next.tree)!==topperTop(previous.tree)) {
+      fitPoints=outline(next)
       resize()
     }
     sky.update(next)

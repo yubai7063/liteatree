@@ -162,6 +162,7 @@ const pointVertex=`
   uniform float settle;
   uniform float grow;
   uniform float fade;
+  uniform float scale; // on-screen size, for glows on scaled objects
   const float treeBase=${startY.toFixed(3)};
   const float treeHeight=${height.toFixed(3)};
   attribute vec3 drift;
@@ -230,7 +231,7 @@ const pointVertex=`
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(1.6+3.*seed*seed)+vortex*(1.8+2.6*seed);
-    gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.);
+    gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.)*scale;
     gl_Position=projectionMatrix*mv;
   }
 `
@@ -247,7 +248,9 @@ const pointFragment=`
     float halo=exp(-r*r*mix(9.,6.4,vBurst))*(1.-smoothstep(.57,1.,r));
     float glint=exp(-abs(p.x)*36.-abs(p.y)*6.)+exp(-abs(p.y)*41.-abs(p.x)*6.);
     float brightness=halo*(.66+.17*vBurst)+core*.82+glint*vKind*.64;
-    if(brightness<.015)discard;
+    // Fade to nothing at the cut-off, so large glows have no visible rim.
+    brightness-=.015;
+    if(brightness<=0.)discard;
     gl_FragColor=vec4(vColor+core*.67*vFade,brightness);
     #include <colorspace_fragment>
   }
@@ -259,7 +262,7 @@ export function makePoints(rows, garland=false) {
   }
   const uniforms={ time:{value:0}, spread:{value:0}, burstRadius:{value:7}, burstCore:{value:7},
     burstCenter:{value:new T.Vector3(0,burstCenterY,0)}, pixels:{value:1}, audio:{value:0}, garland:{value:garland?1:0}, assemble:{value:1},
-    gather:{value:1}, settle:{value:-1}, grow:{value:2}, fade:{value:1} }
+    gather:{value:1}, settle:{value:-1}, grow:{value:2}, fade:{value:1}, scale:{value:1} }
   const material=new T.ShaderMaterial({uniforms,vertexShader:pointVertex,fragmentShader:pointFragment,transparent:true,
     blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
   const points=new T.Points(geometry,material)
@@ -400,7 +403,14 @@ const TOPPERS={
       return [x/17,(y+2)/17,0]
     }) },
 }
-const topperY=startY+height+.57
+const tipY=startY+height
+const topperY=tipY+.57
+// A larger topper keeps standing on the tip instead of sinking into the tree.
+const topperRest=size=>tipY+(topperY-tipY)*size
+// The glow grows slower than the topper, or it would swallow a large one.
+const glowScale=size=>Math.pow(size,.6)
+// Highest point of a topper at rest, for the portrait framing (scene.js); the orbit rings reach further than the rest.
+export function topperTop({topper,topperSize}) { return tipY+(topper==='orbit'?1.9:1.5)*topperSize }
 
 // Opening sketch of a topper: its outline points light up one by one (lit 0..1), then a line traces
 // from point to point around the outline (trace 0..1). fade dims both as the solid topper takes over.
@@ -818,10 +828,12 @@ export function makeTree(lite, config) {
     jewelry.frame(1,burstCore,0,o.gather,o.settle)
     // The topper waits in the middle of the ball and rides up with the last of the stardust.
     topper.group.visible=o.points>0
-    topper.group.position.y=topperHeight(topperY,1-T.MathUtils.smoothstep(o.settle,.3,1))
+    topper.group.position.y=topperHeight(topperRest(previous.topperSize),1-T.MathUtils.smoothstep(o.settle,.3,1))
     // Face the camera while the outline is drawn; the usual sway eases in as the stardust gathers.
     topper.pose(reduce?0:time,o.gather)
-    topper.group.scale.setScalar(o.topperScale*(1+audio*.19))
+    // The close-up adds a fixed amount, so a large topper does not fill the screen.
+    topper.group.scale.setScalar((previous.topperSize+o.topperScale-1)*(1+audio*.19))
+    topper.glow.material.uniforms.scale.value=glowScale(previous.topperSize)
     topper.setBody(o.body)
     topper.lamp.intensity=(3+audio*12)*o.body
     if(!topper.sketch && o.sketch>0) {
@@ -895,9 +907,10 @@ export function makeTree(lite, config) {
       jewelry.boxes.scale.setScalar(Math.max(.001,ornamentIn))
       jewelry.frame(spread,burstCore,vortex)
       topper.group.visible=bodyReveal>.01
-      topper.group.position.y=topperHeight(topperY,spread)
+      topper.group.position.y=topperHeight(topperRest(previous.topperSize),spread)
       topper.pose(reduce?0:time,1)
-      topper.group.scale.setScalar(Math.max(.001,(1+audio*.19)*bodyReveal))
+      topper.group.scale.setScalar(Math.max(.001,previous.topperSize*(1+audio*.19)*bodyReveal))
+      topper.glow.material.uniforms.scale.value=glowScale(previous.topperSize)
       topper.lamp.intensity=(3+audio*12)*bodyReveal
       for(const points of [...dust(),bulbs.points,topper.glow]) {
         const u=points.material.uniforms

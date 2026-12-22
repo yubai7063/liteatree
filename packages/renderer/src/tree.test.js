@@ -143,3 +143,21 @@ describe('topper sketch', () => {
     expect(sketches()).toBe(0)
   })
 })
+
+describe('topper size', () => {
+  it.each(['star', 'orbit'])('%s scales with its glow and stays on the tip', topper => {
+    const tree = makeTree(true, settings('aurora-peaks', { tree: { topper } }))
+    const group = () => tree.root.children[0].children.find(child => child.children.some(node => node.isPointLight))
+    const glow = () => group().children.find(node => node.isPoints).material.uniforms.scale.value
+    const tip = 7.6
+    frame(tree)
+    const rest = group().position.y - tip
+    expect([group().scale.x, glow()]).toEqual([1, 1])
+    tree.update(settings('aurora-peaks', { tree: { topper, topperSize: 2 } }))
+    frame(tree)
+    expect(group().scale.x).toBe(2)
+    expect(glow()).toBeGreaterThan(1)
+    expect(glow()).toBeLessThan(2)
+    expect(group().position.y - tip).toBeCloseTo(rest * 2)
+  })
+})

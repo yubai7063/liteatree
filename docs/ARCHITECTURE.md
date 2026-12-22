@@ -175,6 +175,7 @@ TreeConfig {
              needles: 'spruce' | 'frost' | 'emerald' | 'none', particles: number,
              strands: 3000..40000,                               // 只用于鎏金星河：树身光带的粒子数，代替 particles
              topper: 'star' | 'snowflake' | 'heart' | 'orbit',
+             topperSize: 0.5..2,                                 // 树顶大小，1 = 原版；以树尖为底向上放大
              rotate: { enabled, speed: 0..1 },                   // 自动旋转；0.5 = 原版转速，关掉后仍可拖动、手势旋转
              assemble,                                           // 开场动画：树顶描线点亮 → 星光漂浮 → 成树；关掉直接显示完整的树
              burstSize: 0..1 }                                   // 绽放范围：光球内核和外圈 ×0.9..1.8，默认 0.5 = ×1.35
