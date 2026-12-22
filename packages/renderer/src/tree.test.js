@@ -172,6 +172,14 @@ describe('opening flight', () => {
     expect(topper().position.y).toBeLessThan(-4)
     expect(Math.hypot(topper().position.x, topper().position.z)).toBeGreaterThan(4)
     expect(topper().scale.x).toBeCloseTo(0.8, 2)
+    // It goes from the drop into the climb without a stop, a jump in speed or a corner.
+    const foot = start(0) - 0.01
+    const step = t => { play(t); const from = topper().position.clone(); play(t + 0.05); return topper().position.clone().sub(from).multiplyScalar(20) }
+    const before = step(foot - 0.06), after = step(foot + 0.02)
+    expect(before.length()).toBeGreaterThan(3.5)
+    expect(after.length() / before.length()).toBeGreaterThan(1)
+    expect(after.length() / before.length()).toBeLessThan(1.35)
+    expect(before.angleTo(after)).toBeLessThan(0.2)
     play(start(0.5))
     expect(topper().scale.x).toBeCloseTo(0.8, 2)
     play(openingLength(false) - 0.01)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TRAVEL, openingAt, openingLength } from './opening'
+import { TRAVEL, climbAt, climbTime, homeAt, openingAt, openingLength } from './opening'
 
 describe('openingAt', () => {
   const length = openingLength(false)
@@ -20,13 +20,28 @@ describe('openingAt', () => {
   })
 
   it('builds the tree half a second behind the topper, which then takes its final size', () => {
-    for (const value of [0.1, 0.5, 0.9]) expect(reach('settle', value) - reach('climb', value)).toBeCloseTo(0.5, 1)
+    for (const x of [0.1, 0.5, 0.9]) expect(reach('settle', x) - reach('climb', climbAt(x))).toBeCloseTo(0.5, 1)
     expect(reach('finish', 1) - reach('climb', 1)).toBeCloseTo(0.5, 1)
   })
 
-  it('never leaves the finished ball hanging: the tree starts to build by the time the topper is down', () => {
-    expect(reach('gather', 1)).toBeLessThanOrEqual(reach('drop', 1) + 0.02)
-    expect(reach('settle', -TRAVEL + 0.001)).toBeLessThan(reach('drop', 1))
+  it('never leaves the finished ball hanging: the first pieces are home as the last ones arrive', () => {
+    expect(reach('gather', 1)).toBeCloseTo(reach('settle', 0), 1)
+    expect(reach('gather', 1) - reach('drop', 1)).toBeCloseTo(0.5, 1)
+  })
+
+  it('has a good part of the ball under way when it is complete, each piece home as its turn comes', () => {
+    const { settle } = at(reach('gather', 1))
+    for (const pass of [0, 0.15, 0.3]) expect(homeAt(settle, pass)).toBeGreaterThan(0)
+    for (const pass of [0, 0.5, 1]) {
+      expect(homeAt(-TRAVEL, pass)).toBeCloseTo(0)
+      expect(homeAt(pass, pass)).toBe(1)
+    }
+  })
+
+  it('climbs ever faster until it brakes for the tip', () => {
+    const rate = x => climbAt(x + 0.01) - climbAt(x)
+    for (let x = 0; x < 0.87; x += 0.02) expect(rate(x + 0.02)).toBeGreaterThan(rate(x))
+    for (let y = 0; y <= 1; y += 0.05) expect(climbAt(climbTime(y))).toBeCloseTo(y, 6)
   })
 
   it('stays in range and never runs backwards', () => {

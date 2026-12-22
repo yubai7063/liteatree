@@ -3,7 +3,7 @@ import { random } from './random'
 import { stardustShares } from '@tree/config/stardust'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { makeGalaxy } from './galaxy'
-import { CLIMB_SIZE, CLOSE_UP, TRAVEL } from './opening'
+import { CLIMB_SIZE, CLOSE_UP, climbTime, homeAt, openingGLSL } from './opening'
 
 const TAU = Math.PI * 2
 const startY = -5.5
@@ -154,11 +154,18 @@ function spiralAt(t, braid=0) {
   const y=startY+height*k+Math.sin(a*2+.9)*.115+Math.sin(twist)*braid
   return new T.Vector3(Math.cos(a)*r,y,Math.sin(a)*r)
 }
-// When (0..1 of the climb) the topper flies past a point of the tree: the turn of the spiral nearest in height,
+// When (0..1 of the climb's time) the topper flies past a point of the tree: the turn of the spiral nearest in height,
 // at the point's own angle. The same formula runs in pointVertex.
 function spiralPass({x,y,z}) {
   const turn=T.MathUtils.clamp(((y-startY)/height-SPIRAL_FOOT)/SPIRAL_SPAN*TURNS,.5,TURNS-.5), n=Math.atan2(z,x)/TAU
-  return (Math.floor(turn-n+.5)+n)/TURNS
+  return climbTime((Math.floor(turn-n+.5)+n)/TURNS)
+}
+// The topper's drop: straight down out of the ball's middle, then swinging into the start of the spiral, so it
+// goes on into the climb without a corner. At t 1 it moves at the drop's straight-line length per t.
+const makeDrop=()=>{
+  const from=new T.Vector3(0,topperBurstY,0), to=spiralAt(0), length=from.distanceTo(to)
+  const out=spiralAt(1e-3).sub(to).setLength(length/3)
+  return new T.CubicBezierCurve3(from,from.clone().setY(topperBurstY-length/3),to.clone().sub(out),to)
 }
 const SETTLE_OFF=-9
 
@@ -174,14 +181,14 @@ const pointVertex=`
   uniform float assemble;
   // Opening (scene.js opening timeline); the defaults leave the points untouched.
   // gather 0..1: burst-ball points fly in from far outside (1 = arrived), roughly in the order they leave again.
-  // settle -travel..1: points go home in the order the topper flew past them (spiralPass), each taking travel;
+  // settle -TRAVEL..1: points go home in the order the topper flew past them (spiralPass, homeAt);
   // they come out of the burst ball. Below -1 = off, spread rules.
   // grow: garland bulbs light up to this height fraction of the tree (2 = all lit).
   // fade: overall brightness.
   uniform float gather;
   uniform float settle;
   uniform float turn; // radians the opening's ball still has to turn
-  const float travel=${TRAVEL.toFixed(3)};
+  ${openingGLSL}
   uniform float grow;
   uniform float fade;
   uniform float scale; // on-screen size, for glows on scaled objects
@@ -212,8 +219,8 @@ const pointVertex=`
     if(settle>-1.){
       float ring=clamp((treeT-${SPIRAL_FOOT})/${SPIRAL_SPAN}*${TURNS},.5,${TURNS}-.5);
       float n=atan(position.z,position.x)/6.283185;
-      pass=(floor(ring-n+.5)+n)/${TURNS};
-      home=clamp((settle-pass)/travel+1.,0.,1.);
+      pass=climbTime((floor(ring-n+.5)+n)/${TURNS});
+      home=homeAt(settle,pass);
       expansion=spread*(1.-home*home*(3.-2.*home));
     }
     vec3 p=mix(position,target,expansion);
@@ -640,7 +647,7 @@ function animateOrnaments(parts, motion) {
       for(let i=0;i<count;i++) {
         const {home,intro,ball,axis,spin,lift,pass}=motion[i]
         let local=spread, size=1
-        if(settle>-1) local=spread*(1-T.MathUtils.smoothstep((settle-pass)/TRAVEL+1,0,1))
+        if(settle>-1) local=spread*(1-T.MathUtils.smoothstep(homeAt(settle,pass),0,1))
         const amount=Math.min(1,local+vortex)
         const rise=Math.sin(local*Math.PI)
         burstPoint.copy(ball).multiplyScalar(core)
@@ -837,6 +844,7 @@ export function makeTree(lite, config) {
   // Opening (scene.js): o = openingAt(). The stardust and ornaments stay away (spread 1) until settle sends them home.
   let wasOpening=false
   const landing=new T.Vector3()
+  const dropPath=makeDrop()
   function openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},o) {
     wasOpening=true
     introDissolve.value=0
@@ -852,13 +860,15 @@ export function makeTree(lite, config) {
     jewelry.frame(1,burstCore,0,o.gather,o.settle,o.turn)
     // The topper drops from its close-up to the foot of the spiral, flies up it and lands on the tip.
     topper.group.visible=o.points>0
+    // The drop itself ends at speed; the shrinking and the sway ease out.
+    const dropped=T.MathUtils.smoothstep(o.drop,0,1)
     const size=T.MathUtils.lerp(CLIMB_SIZE,previous.topperSize,o.finish)
-    topper.group.position.set(0,topperBurstY,0).lerp(spiralAt(o.climb),o.drop)
+    topper.group.position.copy(o.climb>0?spiralAt(o.climb):dropPath.getPoint(o.drop))
       .lerp(landing.set(0,topperRest(size),0),T.MathUtils.smoothstep(o.climb,.86,1))
     // Face the camera while the outline is drawn; the usual sway eases in with the drop.
-    topper.pose(reduce?0:time,o.drop)
-    topper.group.scale.setScalar(T.MathUtils.lerp(CLOSE_UP,size,o.drop)*(1+audio*.19))
-    topper.glow.material.uniforms.scale.value=glowScale(T.MathUtils.lerp(1,size,o.drop))
+    topper.pose(reduce?0:time,dropped)
+    topper.group.scale.setScalar(T.MathUtils.lerp(CLOSE_UP,size,dropped)*(1+audio*.19))
+    topper.glow.material.uniforms.scale.value=glowScale(T.MathUtils.lerp(1,size,dropped))
     topper.setBody(o.body)
     topper.lamp.intensity=(3+audio*12)*o.body
     if(!topper.sketch && o.sketch>0) {
