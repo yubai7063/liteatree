@@ -295,6 +295,7 @@ export function createWorld(element, initialConfig, options={}) {
   }
   let handOpen=false, lastHandX=0, handSpinTarget=0, handSpinCurrent=0
   const mouse={x:0,y:0,active:false,pinch:false}
+  const NO_INPUT={x:0,y:0,active:false,pinch:false} // the photos ignore the pointer until the opening is over
   let activePointer=null
   const press={x:0,y:0,at:0}
   const surface=renderer.domElement
@@ -311,6 +312,8 @@ export function createWorld(element, initialConfig, options={}) {
     if(event.button!==0 || activePointer!==null)return
     activePointer=event.pointerId
     coordinates(event)
+    // During the opening a press only turns the view (OrbitControls), also when it is held past the end.
+    if(openingTime!==null){press.at=-Infinity;return}
     press.x=event.clientX; press.y=event.clientY; press.at=performance.now()
     if(event.pointerType==='touch') {
       const result=gallery.tap(camera,mouse.x,mouse.y)
@@ -464,7 +467,7 @@ export function createWorld(element, initialConfig, options={}) {
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time
     field.ringMaterial.opacity=(.18+Math.sin(time*.8)*.045)*reveal
-    const hovered=gallery.frame(camera,control,time,dt,tree.root.rotation.y,galleryView)
+    const hovered=gallery.frame(camera,opening?NO_INPUT:control,time,dt,tree.root.rotation.y,galleryView)
     const next=held?'burst':hovered?'hover':'idle'
     if(next!==status){status=next;onStatus(next);surface.style.cursor=held?'grabbing':hovered?'pointer':'grab'}
     if(composer)composer.render(dt)
