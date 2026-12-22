@@ -34,10 +34,10 @@ export function Gate({ onSubmitPassword, onDone }) {
 
   return (
     <section className="gate" aria-label="访问密码">
-      <form className={'gate-form' + (leaving ? ' is-leaving' : '')} onSubmit={submit}>
+      <form className={'gate-form' + (leaving ? ' is-leaving' : '')} autoComplete="off" onSubmit={submit}>
         <input
           type="password"
-          autoComplete="current-password"
+          autoComplete="off"
           placeholder="输入访问密码"
           aria-label="访问密码"
           aria-invalid={Boolean(error)}

@@ -106,9 +106,15 @@ describe('single-tree local server', () => {
     expect(setCookieHeader).toContain('tree_unlock=')
     expect(setCookieHeader).toContain('HttpOnly')
     expect(setCookieHeader).toContain('Secure')
+    expect(setCookieHeader).not.toContain('Max-Age=')
 
     const cookiePair = setCookieHeader.split(';')[0]!
     expect((await app.request('/api/config', { headers: { cookie: cookiePair } })).status).toBe(200)
+
+    // Reopening the page always asks for the password again and clears the cookie
+    const reopenRes = await app.request('/', { headers: { cookie: cookiePair } })
+    expect(await reopenRes.text()).toContain('window.__TREE_BOOT__={"locked":true')
+    expect(reopenRes.headers.get('set-cookie') ?? '').toContain('Max-Age=0')
 
     // Hot-change password in site.json: old cookie immediately stops working
     await writeFile(store.sitePath, JSON.stringify({ password: 'new-pass' }), 'utf8')

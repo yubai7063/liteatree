@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
-import { getCookie, setCookie } from 'hono/cookie'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { ZodError } from 'zod'
 import type { TreeConfig } from '@tree/config'
 import { safeEqual, sign, verify } from './crypto'
@@ -15,7 +15,7 @@ import { serveDistFile } from './static'
 import { LocalStore, MAX_PHOTOS, UUID_RE, type AccessRole, type MediaSize, type SiteAccess } from './store'
 
 const UNLOCK_COOKIE = 'tree_unlock'
-const UNLOCK_DAYS = 30
+const UNLOCK_HOURS = 12
 const MB = 1024 ** 2
 
 interface UnlockClaim {
@@ -121,15 +121,22 @@ export function createApp(options: AppOptions) {
       return c.text('前端尚未构建，请先运行 pnpm build。', 503, { 'cache-control': 'no-store' })
     }
     const [access, config] = await Promise.all([store.readAccess(), store.readConfig()])
-    const role = resolveRole(c, access)
     const intro = {
       pageTitle: config.text.pageTitle,
       name: config.text.name,
       message: config.text.message,
     }
-    const payload: BootPayload = role
-      ? { locked: false, canEdit: role === 'admin', intro, config }
-      : { locked: true, canEdit: false, intro }
+    // Every page open requires the password when protection is enabled; clear any previous unlock cookie.
+    if (access.locked) {
+      deleteCookie(c, UNLOCK_COOKIE, {
+        path: '/',
+        secure: isHttps(c, env.trustProxy),
+        sameSite: 'Lax',
+      })
+    }
+    const payload: BootPayload = access.locked
+      ? { locked: true, canEdit: false, intro }
+      : { locked: false, canEdit: true, intro, config }
     const script = bootScript(payload)
     return c.html(injectBoot(html, payload, script), 200, {
       'cache-control': 'no-store',
@@ -160,14 +167,14 @@ export function createApp(options: AppOptions) {
     const claim: UnlockClaim = {
       r: role,
       v: access.version,
-      exp: now().getTime() + UNLOCK_DAYS * 86_400_000,
+      exp: now().getTime() + UNLOCK_HOURS * 3_600_000,
     }
+    // Session-only cookie (no maxAge) for in-page API/media requests; GET / clears it so each open asks again.
     setCookie(c, UNLOCK_COOKIE, sign(secret, claim), {
       httpOnly: true,
       secure: isHttps(c, env.trustProxy),
       sameSite: 'Lax',
       path: '/',
-      maxAge: UNLOCK_DAYS * 86_400,
     })
     const config = await store.readConfig()
     return c.json({ ok: true, canEdit: role === 'admin', config })
