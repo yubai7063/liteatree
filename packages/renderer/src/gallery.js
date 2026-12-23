@@ -206,7 +206,7 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
     strays = null
   }
   // enter 0..1: the photos' one progress (opening.js). Their strays (strays.js) gather into each frame's shape while
-  // the tree builds (formEntry), then — once it is whole — fade the cluster into the photo (photoEntry, card.enter).
+  // the tree builds (formEntry), then, with the topper's burst, fade the cluster into the photo (photoEntry, card.enter).
   function appear(enter, floating) {
     const inOrder = [...cards.values()].sort((a, b) => a.rank - b.rank)
     if (!strays && enter < 1 && inOrder.length) {
@@ -292,6 +292,7 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
         card.art.material.color.set('#ffffff')
         card.art.material.map = texture
         card.art.material.needsUpdate = true
+        renderer.initTexture(texture) // the photos all appear at once: upload now, not in that frame
         strays?.paint(card.rank, texture.image)
         doneLoading()
       }, undefined, doneLoading)

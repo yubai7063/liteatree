@@ -13,8 +13,7 @@
 //   finish   the LAG seconds after the topper has landed: it takes its configured size
 //   reveal   what 星光漂浮 hides (needles, trunk) fades in with the sky, ground (or galaxy disc) and snow
 //   photos   the stardust that stayed afloat (strays.js) gathers into the frame shapes while the tree is still
-//            building (formEntry), then — once the tree is whole — the clusters fade into the photos (photoEntry);
-//            goes on past the end of the opening
+//            building (formEntry), then the clusters turn into the photos together with the topper's burst (photoEntry)
 // Lite runs the same steps faster. Tune here: every phase is [start, end].
 const LAG = 0.5
 const CLIMB = 7
@@ -23,6 +22,9 @@ const LANDED = FOOT + CLIMB
 // When the tree is whole, the topper sets off a particle burst (scene.js); the background (sky, terrain, ground,
 // snow) reveals quickly with it (world), while the needles and gifts keep fading over the slower reveal.
 export const BURST_AT = LANDED + 0.3
+// The photos' stardust gathers into the frames over FORM (seconds from, to); the photos appear over APPEAR.
+const FORM = [LANDED - 4.1, LANDED + 0.4]
+const APPEAR = [BURST_AT, BURST_AT + 1.2]
 const PHASES = {
   points: [0.6, 2.0],
   trace: [1.7, 3.7],
@@ -34,7 +36,7 @@ const PHASES = {
   finish: [LANDED, LANDED + LAG],
   reveal: [LANDED + 0.1, LANDED + 2.1],
   world: [BURST_AT, BURST_AT + 0.8],
-  photos: [LANDED - 4.1, LANDED - 4.1 + 9.0],
+  photos: [FORM[0], APPEAR[1]],
 }
 export const OPENING_LENGTH = LANDED + 2.3
 const LITE_PACE = 0.65
@@ -103,12 +105,12 @@ export function photosLength(lite) {
   return (PHASES.photos[1] - PHASES.photos[0]) * (lite ? LITE_PACE : 1)
 }
 // The photos' one progress x (0..1) runs two staged passes. First, while the tree is still building, the stardust
-// gathers into each frame's shape (formEntry, over x up to GATHERED). Then, once the tree is whole, the frame-shaped
-// clusters fade into the pictures (photoEntry, from REVEALS on). So the strays shape every frame during the build and
-// only turn into photos after it. Each pass staggers the photos low to high by its own share; the rest spreads the
-// starts. Frames gather in overlapping batches; photos reveal more one by one.
-const GATHERED = 0.5, REVEALS = 0.5
-const GATHER_SHARE = 0.68, PHOTO_SHARE = 0.5
+// gathers into each frame's shape (formEntry, over x up to GATHERED). Then, as the topper's burst goes off, the
+// frame-shaped clusters fade into the pictures (photoEntry, from REVEALS on). Each pass staggers the photos low to
+// high by its own share; the rest spreads the starts. Frames gather in overlapping batches; photos appear almost
+// at once, with the burst and the background.
+const GATHERED = linear(FORM[1], PHASES.photos), REVEALS = linear(APPEAR[0], PHASES.photos)
+const GATHER_SHARE = 0.68, PHOTO_SHARE = 0.8
 const stagger = (x, rank, count, share) => {
   const start = count > 1 ? rank / (count - 1) * (1 - share) : 0
   return clamp((x - start) / share)

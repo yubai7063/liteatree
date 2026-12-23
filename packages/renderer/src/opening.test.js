@@ -39,34 +39,27 @@ describe('openingAt', () => {
     }
   })
 
-  it('shapes the frames during the build, then brings the photos in one by one after it', () => {
+  it('shapes the frames during the build, then brings the photos in with the topper burst', () => {
+    const { photos: burst } = at(BURST_AT)
     for (const count of [1, 2, 12, 100]) {
       for (let rank = 0; rank < count; rank++) {
-        // Frames gather over the first half of the photos progress, photos fade in over the second.
         expect(formEntry(0, rank, count)).toBe(0)
-        expect(formEntry(0.5, rank, count)).toBe(1)
-        expect(photoEntry(0.5, rank, count)).toBe(0)
+        // All but settled when the burst goes off; no photo shows before it, every photo is there soon after.
+        expect(formEntry(burst, rank, count)).toBeGreaterThan(0.95)
+        expect(photoEntry(burst, rank, count)).toBeCloseTo(0)
+        expect(photoOpacity(photoEntry(at(BURST_AT + 0.6).photos, rank, count))).toBeGreaterThan(0)
+        expect(photoOpacity(photoEntry(at(BURST_AT + 1.1).photos, rank, count))).toBe(1)
         expect(photoEntry(1, rank, count)).toBe(1)
         // Both passes stagger the photos low to high.
         if (rank) {
-          expect(formEntry(0.25, rank, count)).toBeLessThanOrEqual(formEntry(0.25, rank - 1, count))
-          expect(photoEntry(0.8, rank, count)).toBeLessThanOrEqual(photoEntry(0.8, rank - 1, count))
+          for (let x = 0; x <= 1; x += 0.05) {
+            expect(formEntry(x, rank, count)).toBeLessThanOrEqual(formEntry(x, rank - 1, count))
+            expect(photoEntry(x, rank, count)).toBeLessThanOrEqual(photoEntry(x, rank - 1, count))
+          }
         }
       }
     }
-    const formed = reach('finish', 1)
-    // Every frame has gathered into its shape by the time the tree is whole,
-    const shaped = (() => {
-      for (let t = 0; t <= length; t += 0.01) if (formEntry(at(t).photos, 7, 8) >= 1) return t
-      return Infinity
-    })()
-    expect(shaped).toBeLessThanOrEqual(formed)
-    // and no photo starts fading in before then.
-    const appears = (() => {
-      for (let t = 0; t <= length; t += 0.01) if (photoOpacity(photoEntry(at(t).photos, 0, 8)) > 0) return t
-      return Infinity
-    })()
-    expect(appears).toBeGreaterThan(formed)
+    expect(at(length - 0.01).photos).toBe(1)
   })
 
   it('gives every photo its own stardust, within a limit for the device', () => {

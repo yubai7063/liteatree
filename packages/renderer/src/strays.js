@@ -11,7 +11,7 @@ const TOTAL = { lite: 1600, touch: 6000, full: 14800 }
 const FRAME = 1.26, PICTURE = 1.12, CARD_SCALE = .87
 
 /** How solid the photo itself is at t (0..1) of its entry; its strays go out over the end of it. */
-export const photoOpacity = t => T.MathUtils.smoothstep(t, .6, .93)
+export const photoOpacity = t => T.MathUtils.smoothstep(t, .2, .8)
 
 /** How many strays one photo gets: grid² of them for the picture, the rest for the frame. */
 export function strayShare(photos, kind) {
@@ -32,7 +32,7 @@ const vertexShader = `
   void main(){
     vec4 place=texelFetch(cards,ivec2(0,int(slot+.5)),0);
     vec4 q=texelFetch(cards,ivec2(1,int(slot+.5)),0);
-    // t forms the frame shape (while the tree builds); rev fades the cluster into the photo (after it is whole).
+    // t forms the frame shape (while the tree builds); rev fades the cluster into the photo (with the topper's burst).
     float t=place.w, rev=texelFetch(cards,ivec2(2,int(slot+.5)),0).x, s=seed*6.283185;
     vec3 chance=fract(vec3(seed*127.13,seed*311.71,seed*74.37));
     // Floating: in the burst ball with the other stardust (same drift, fly-in and turn as pointVertex in tree.js).
@@ -52,9 +52,9 @@ const vertexShader = `
     vec3 formed=place.xyz+local+2.*cross(q.xyz,cross(q.xyz,local)+q.w*local);
     p=mix(p,formed,go)+sin(go*3.14159)*(chance.zxy-.5)*1.8;
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
-    float painted=smoothstep(.5,.7,rev);
+    float painted=smoothstep(.05,.4,rev);
     vColor=mix(color*(.75+.6*wave+audio*.35),paint,painted*go);
-    vLight=smoothstep(0.,.55,arrive)*shown*mix(1.,inside>.5?mix(.22,.8,painted):.95,go)*(1.-smoothstep(.7,1.,rev));
+    vLight=smoothstep(0.,.55,arrive)*shown*mix(1.,inside>.5?mix(.22,.8,painted):.95,go)*(1.-smoothstep(.55,1.,rev));
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float size=mix(3.+4.*chance.z*chance.z,inside>.5?mix(2.6,6.5,painted):3.6,go);
     gl_PointSize=clamp(size*pixels*35./max(1.,-mv.z),1.,94.);
