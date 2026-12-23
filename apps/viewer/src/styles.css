@@ -45,7 +45,7 @@ button svg{flex:none}
 .hero-copy{width:max-content;max-width:min(44vw,360px)}
 .hero h1{margin:0;color:#fff2db;font:500 clamp(34px,3.4vw,50px)/1 var(--serif);letter-spacing:-.03em;white-space:nowrap;text-shadow:0 3px 18px #04101d,0 0 20px #d3ba8540}
 .hero h1 em{font-weight:500;color:#edc899}
-.hero-wish{margin:4px 0 0;color:#e1e5de;font-size:12px;line-height:1.6;letter-spacing:.075em;overflow-wrap:anywhere;text-shadow:0 1px 10px #061322}
+.hero-wish{margin:4px 0 0;color:#e1e5de;font-size:12px;line-height:1.6;letter-spacing:.075em;overflow-wrap:anywhere;white-space:pre-line;text-shadow:0 1px 10px #061322}
 .hero-wish.is-personal{margin-top:8px;color:#f2d6a6;font-size:clamp(15px,1.5vw,21px);line-height:1.36;letter-spacing:.035em}
 .hero-wish strong{color:#ffe9bc;font-size:1.42em;font-weight:700}
 .hero-actions{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
