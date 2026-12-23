@@ -92,6 +92,13 @@ describe('TreeConfig', () => {
     expect(config.text.countdown).toEqual({ enabled: true, mode: 'countdown', target: '2027-01-01T00:00:00+08:00', label: '距离新年', suffix: '', units: 'days' })
   })
 
+  it('defaults the text font for older data and rejects unknown fonts', () => {
+    expect(resolveConfig({ text: { message: '圣诞快乐' } }).text.font).toBe('sans')
+    expect(resolveConfig({ text: { font: 'kai' } }).text.font).toBe('kai')
+    expect(resolveConfig({ text: { font: 'hand' } }).text.font).toBe('hand')
+    expect(() => resolveConfig({ text: { font: 'comic' } })).toThrow()
+  })
+
   it('accepts an elapsed counter and rejects unknown modes and units', () => {
     const counter = { mode: 'elapsed', target: '2021-05-20T13:14:00+08:00', label: '我们已经在一起', suffix: '啦', units: 'years' }
     expect(resolveConfig({ text: { countdown: counter } }).text.countdown).toMatchObject(counter)

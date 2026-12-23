@@ -1,10 +1,18 @@
-import type { TreeConfig } from '@tree/config'
+import type { TextFont, TreeConfig } from '@tree/config'
 import { Seg, Switch } from '../ui/kit'
 
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 
 /** Schema limits (packages/config schema.ts). */
 const MAX = { pageTitle: 40, name: 24, message: 120, label: 20, suffix: 6 }
+
+const FONT_OPTIONS: { value: TextFont; label: string }[] = [
+  { value: 'sans', label: '黑体' },
+  { value: 'serif', label: '宋体' },
+  { value: 'kai', label: '楷体' },
+  { value: 'brush', label: '毛笔' },
+  { value: 'hand', label: '手绘' },
+]
 
 type Counter = TreeConfig['text']['countdown']
 
@@ -88,6 +96,10 @@ export function TextPane({ config, edit }: { config: TreeConfig; edit: Edit }) {
         <label htmlFor="t3">祝福语</label>
         <textarea id="t3" className={'textarea' + bad('text.message')} maxLength={MAX.message} value={text.message} onChange={e => set({ message: e.target.value })} />
         <span className="hint num">{text.message.length} / {MAX.message}</span>
+      </div>
+      <div className="field"><span className="label">字体</span>
+        <Seg label="字体" value={text.font} onChange={font => set({ font })} options={FONT_OPTIONS} />
+        <span className="hint">用于称呼、祝福语和中文标题，英文标题不变。</span>
       </div>
     </section>
     <section className="grp">

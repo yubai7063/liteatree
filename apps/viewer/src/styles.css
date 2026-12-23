@@ -2,6 +2,8 @@
 @font-face{font-family:Cormorant;src:url('/fonts/cormorant-italic.woff2') format('woff2');font-style:italic;font-weight:500;font-display:swap}
 /* DM Sans (OFL), Latin subset, variable weight. CJK falls through to the system fonts below. */
 @font-face{font-family:"DM Sans";src:url('/fonts/dm-sans.woff2') format('woff2-variations'),url('/fonts/dm-sans.woff2') format('woff2');font-weight:100 1000;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Excalifont (OFL), Excalidraw's Latin hand-drawn font; used by text.font 'hand'. */
+@font-face{font-family:Excalifont;src:url('/fonts/excalifont.woff2') format('woff2');font-weight:400;font-display:swap;unicode-range:U+20-7e,U+a0-a3,U+a5-a6,U+a8-ab,U+ad-b1,U+b4,U+b6-b8,U+ba-ff,U+131,U+152-153,U+2bc,U+2c6,U+2da,U+2dc,U+304,U+308,U+2013-2014,U+2018-201a,U+201c-201e,U+2020,U+2022,U+2024-2026,U+2030,U+2039-203a,U+20ac,U+2122,U+2212}
 :root {
   color-scheme:dark;
   font-family:"DM Sans","Microsoft YaHei UI","PingFang SC",sans-serif;
@@ -48,6 +50,13 @@ button svg{flex:none}
 .hero-wish{margin:4px 0 0;color:#e1e5de;font-size:12px;line-height:1.6;letter-spacing:.075em;overflow-wrap:anywhere;white-space:pre-line;text-shadow:0 1px 10px #061322}
 .hero-wish.is-personal{margin-top:8px;color:#f2d6a6;font-size:clamp(15px,1.5vw,21px);line-height:1.36;letter-spacing:.035em}
 .hero-wish strong{color:#ffe9bc;font-size:1.42em;font-weight:700}
+/* text.font (fonts.ts). Latin in the title stays Cormorant; sans keeps the rules above. */
+.hero-copy[data-font=serif]{--text-font:"Noto Serif SC","Songti SC","SimSun"}
+.hero-copy[data-font=kai]{--text-font:"LXGW WenKai","Kaiti SC","KaiTi"}
+.hero-copy[data-font=brush]{--text-font:"Ma Shan Zheng","Kaiti SC","KaiTi"}
+.hero-copy[data-font=hand]{--text-font:Excalifont,"Xiaolai SC","Kaiti SC","KaiTi"}
+.hero-copy:not([data-font=sans]) h1{font-family:Cormorant,var(--text-font),serif}
+.hero-copy:not([data-font=sans]) .hero-wish{font-family:var(--text-font),serif}
 .hero-actions{display:flex;align-items:flex-end;gap:8px;margin-top:10px}
 .countdown{width:max-content;max-width:100%;padding:6px 7px 5px;border:1px solid #a8c9d12c;border-radius:8px;background:linear-gradient(145deg,#1a313c74,#0b1d2c9e);backdrop-filter:blur(14px)}
 .countdown-label{display:flex;align-items:center;gap:5px;justify-content:center;color:#cfdbd9;font-size:9px;letter-spacing:.1em}

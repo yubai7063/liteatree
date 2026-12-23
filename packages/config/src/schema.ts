@@ -12,6 +12,9 @@ export const COUNTER_MODES = ['countdown', 'elapsed'] as const
 /** days: 520 天 · years: 1 年 155 天 · clock: 天 时 分 秒 */
 export const ELAPSED_UNITS = ['days', 'years', 'clock'] as const
 
+/** Chinese font of the greeting (and of a Chinese page title). sans is the visitor's system font (viewer fonts.ts). */
+export const TEXT_FONTS = ['sans', 'serif', 'kai', 'brush', 'hand'] as const
+
 export const THEMES = ['aurora-peaks', 'starry-night', 'twilight-town', 'golden-candle', 'galaxy-dream'] as const
 /** Sky presets: each fills the layer switches and sliders below (see sky.ts). Version 1 stored one of these as `sky.type`. */
 export const SKY_PRESETS = ['aurora', 'starfield', 'gradient'] as const
@@ -100,6 +103,7 @@ export const TreeConfigSchema = z.object({
     pageTitle: text(40),
     name: text(24),
     message: text(120),
+    font: z.enum(TEXT_FONTS),
     introText: text(40),
     // 纪念日: counts down to target, or ('elapsed') up from a past date. label goes before the number,
     // suffix after it (elapsed only); units picks how elapsed time is shown.
@@ -123,6 +127,7 @@ export const TreeConfigSchema = z.object({
 })
 
 export type TreeConfig = z.infer<typeof TreeConfigSchema>
+export type TextFont = (typeof TEXT_FONTS)[number]
 export type ThemeId = (typeof THEMES)[number]
 export type SkyPresetId = (typeof SKY_PRESETS)[number]
 export type SkyConfig = TreeConfig['sky']

@@ -8,6 +8,7 @@ import { api, ApiError, upload } from './api'
 import { useSound } from './sound'
 import { Gate } from './gate'
 import { Title } from './title'
+import { loadTextFont } from './fonts'
 import { countdown, elapsed } from './countdown'
 
 const HandController = lazy(() => import('./hand').then(m => ({ default: m.HandController })))
@@ -293,6 +294,8 @@ function App({ initialBoot }) {
     document.title = (locked ? initialBoot.intro?.pageTitle : text.pageTitle) || 'Merry Christmas'
   }, [locked, text.pageTitle])
 
+  useEffect(() => { loadTextFont(text.font) }, [text.font])
+
   // Start fetching the 3D renderer immediately (even behind the password gate) so unlock feels instant.
   useEffect(() => {
     let cancelled = false
@@ -513,7 +516,7 @@ function App({ initialBoot }) {
             </div>
           </header>
           <main className="hero">
-            <div className="hero-copy">
+            <div className="hero-copy" data-font={text.font}>
               <h1><Title text={text.pageTitle} /></h1>
               <p className={'hero-wish' + (text.name ? ' is-personal' : '')}>{wish}</p>
               {text.countdown.enabled && <div className="hero-actions"><Countdown settings={text.countdown} /></div>}

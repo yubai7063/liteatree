@@ -183,7 +183,7 @@ TreeConfig {
              garlandAccent: { enabled, share: 0..1 } }
   weather: { snow: 0..1 }   // 0.5 = version 1 的最大值（2000 片），1 = 16000 片且雪花大四成；lite 最多 2500、触屏最多 6000
   effects: { bloom: 0..1 }
-  text:    { pageTitle, name, message, introText,
+  text:    { pageTitle, name, message, font: 'sans' | 'serif' | 'kai' | 'brush' | 'hand', introText,
              countdown: { enabled, mode: 'countdown' | 'elapsed', target: 'christmas' | ISODate, label, suffix, units: 'days' | 'years' | 'clock' } }
   gallery: { photos: [{ assetId, caption }] }          // 顺序即展示顺序
   audio:   { autoplay, tracks: [{ assetId | 'default', title }] }   // autoplay 被浏览器拦截时，访客第一次点击或触摸页面时开始播放
@@ -193,6 +193,8 @@ TreeConfig {
 **天空图层**（2026-12-09）：星星、极光、银河、渐变天边四个图层可以同时开启、叠加混合，各有开关和滑块。原来的三种天空（极光 / 星空 / 渐变）改为三套**预设**（`packages/config/src/sky.ts`）：选预设只填入各图层的开关和滑块，不动颜色和月亮，之后仍可微调；控制台按当前值是否等于某套预设来高亮它。月亮按访客当天（北京时间）的真实月相显示，日期超出运营期（2026-12-01 至 2027-02-28）时取最近的一端（`moon.ts`，Meeus 低精度公式）。
 
 **主色与点缀色**（2026-12-10）：星尘由主色、点缀色、暖白和淡蓝组成（原版 62:18:12:8）。暖白和淡蓝固定占 20%（12% + 8%），其余 80% 是彩色星尘，按 `colorMix` 分给主色（colorMix）和点缀色（1 − colorMix），两者合计始终 100%，控制台的两个占比滑块联动（`stardustShares`，`packages/config/src/stardust.ts`）。关掉一种颜色时另一种占满彩色部分，两个滑块显示固定的 100% / 0% 并禁用；两个都关掉时星尘只有暖白和淡蓝。旧数据的 `primaryShare` / `accentShare`（各自占整个星尘）由 `resolveConfig` 按比例换成 `colorMix`（点缀色先按原来的规则截到 1 − 主色；只有 `accentShare` 时主色按原版 62/82 计）。`primaryBrightness` / `accentBrightness` 为 0 时与原版同亮同大，往上同时提高亮度下限、上限和粒子大小。默认 colorMix 0.61（即原来的 55 : 35），主色亮度 0.4，最终星尘为主色约 49%、点缀色约 31%、暖白 12%、淡蓝 8%。`decor.garlandAccent` 打开后，灯串小灯按 `share` 的比例换成点缀色：先换原本的彩色小灯（`tintOf` 的 accent 位置，约 18%），再换普通小灯，白色闪光灯不变。旧数据缺这些字段时由 `resolveConfig` 补默认值（`GET /api/site` 返回的草稿和发布版本也经过它）。
+
+**文字字体**（2026-12-23）：`text.font` 用于称呼、祝福语和中文标题，英文标题始终是 Cormorant。`sans`（默认，旧数据缺字段时也是它）用访客的系统字体；`serif` 思源宋体、`kai` 霞鹜文楷、`brush` 马善政毛笔楷书、`hand` 小赖字体（Excalidraw 的手绘字体，英文和数字配 Excalifont）来自 npm 字体包（均为 OFL），随查看页自托管，按 unicode-range 切片，选中后才加载，访客只下载用到的切片（`apps/viewer/src/fonts.ts`）。祝福语里的换行原样显示。
 
 **纪念日**（2026-12-10）：`text.countdown` 是控制台「文字」页的「纪念日」，有两种方式。`mode: 'countdown'`（默认，旧数据缺字段时也是它）与原来一样：倒数到圣诞节或自定义日期的天、时、分、秒，过了日期停在 0。`mode: 'elapsed'` 是正计时：从 `target`（过去的日期，精确到分钟，按北京时间录入）起已经过了多久，每秒更新，日期在未来时显示 0。正计时显示为「`label` 数字 单位 `suffix`」，例如「我们已经在一起 520 天啦」；`units` 选 `days`（默认，只显示天数）、`years`（「1 年 155 天」，不满一年只显示天）或 `clock`（天时分秒四格，不显示 `suffix`）。`suffix` 最多 6 个字，和 `label` 一样过敏感词检查。切换方式时，没改过的默认文案换成另一种方式的默认值（倒计时「距离圣诞节」/「距离纪念日」，正计时「我们已经在一起」+「啦」）。`elapsed` 配 `'christmas'` 的数据不会由控制台产生，查看页按倒计时处理。
 
