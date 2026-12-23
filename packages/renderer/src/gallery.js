@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { formEntry, photoEntry } from './opening'
+import { wrapIndex } from './swipe'
 import { makeStrays, photoOpacity } from './strays'
 
 const turn = Math.PI * 2
@@ -139,6 +140,7 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   const hitMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide })
   const loader = new T.TextureLoader()
   const results = []
+  let order = [] // ids in album order
   let hitTargets = [], hovered = null, grabbed = null, tapped = null, selected = null
   let grabbedByHand = false, releasedPhoto = null, pinchLostAt = null
   let lastHitAt = 0
@@ -232,7 +234,8 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   }
 
   function update(items) {
-    const current = new Set(items.map(item => item.id))
+    order = items.map(item => item.id)
+    const current = new Set(order)
     for (const [id, card] of cards) {
       if (current.has(id)) continue
       root.remove(card.group)
@@ -377,18 +380,43 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
     aim.set(x / width * 2 - 1, 1 - y / height * 2, .5).unproject(camera).sub(camera.position).normalize()
     cameraInverse.copy(camera.quaternion).invert()
     const forward = -projected.copy(aim).applyQuaternion(cameraInverse).z
-    return spot.copy(camera.position).addScaledVector(aim, depth / forward)
+    spot.copy(camera.position).addScaledVector(aim, depth / forward)
+    // A swipe drags the card sideways (pixels).
+    if (view.slide) spot.addScaledVector(cameraRight.set(1, 0, 0).applyQuaternion(camera.quaternion), view.slide * depth / focal)
+    return spot
   }
 
-  // Touch: the first tap pulls a card close, a second tap on that card asks to open it.
-  // Returns { hit, open } where open is the card id to open full-screen, or null.
+  // Touch: a tap pulls a card close. A second press on it goes through swipeTarget instead (scene.js).
   function tap(camera, x, y) {
     const hit = hitTest(camera, x, y)
-    const again = hit !== null && hit === tapped
     tapped = hit
-    return { hit: hit !== null, open: again ? hit : null }
+    return hit !== null
   }
 
+  // Swiping between photos. The enlarged card a press at x, y would swipe, or null: touch has to press the card
+  // itself; the mouse enlarges by hovering, so it may also still be over the spot the card left.
+  function swipeTarget(camera, x, y, touch) {
+    const id = touch ? tapped : hovered
+    return id && (!touch || hitTest(camera, x, y) === id) ? id : null
+  }
+  // The enlarged card, and whether a tap (not the mouse) enlarged it.
+  const enlarged = () => ({ id: tapped ?? hovered, touch: tapped !== null })
+  // The next (step 1) or previous (-1) card in album order, going round at both ends; null when there is no other.
+  function neighbour(id, step) {
+    const next = order[wrapIndex(order.indexOf(id), step, order.length)]
+    return next !== id && cards.get(next).enter >= 1 ? next : null
+  }
+  // Enlarge another card instead. from: where the mouse press began (NDC); the hover sticks around the whole swipe,
+  // so the pointer can go back for the next one.
+  function enlarge(camera, id, touch, x, y, from) {
+    if (touch) { tapped = id; return }
+    hovered = id
+    anchor.set(x, y)
+    anchorRadius = Math.max(anchorRadius, Math.hypot((x - from.x) * camera.aspect, y - from.y) * 1.2)
+    lastHitAt = holdClock
+  }
+
+  // input.swipe: a swipe is under way, the enlarged card stays whatever the pointer passes over.
   // floating: uniforms of the strays (strays.js).
   function frame(camera, input, time, dt, orbitAngle, view, enter, floating) {
     if (enter === 0) tapped = null
@@ -419,7 +447,9 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
     }
     const canHover = input.active && !grabbed && !(input.hand && releasedPhoto)
     const hit = canHover ? target : null
-    if (!canHover) {
+    if (input.swipe) {
+      lastHitAt = holdClock
+    } else if (!canHover) {
       hovered = null
     } else if (!input.hand && hovered && (hit === hovered || pointerDistance(camera) < anchorRadius)) {
       // Mouse: the hovered card flies to the camera and flips, so nothing is left to hit
@@ -486,7 +516,7 @@ export function makeGallery(reduce, renderer, { kind, look, centerY }) {
   }
 
   return {
-    root, update, frame, tap, hitTest, whenReady,
+    root, update, frame, tap, hitTest, swipeTarget, enlarged, neighbour, enlarge, whenReady,
     dispose() {
       pendingLoads = 0
       notifyLoad()

@@ -9,7 +9,11 @@
       "types": "./src/index.d.ts",
       "default": "./src/index.js"
     },
-    "./random": "./src/random.js"
+    "./random": "./src/random.js",
+    "./swipe": {
+      "types": "./src/swipe.d.ts",
+      "default": "./src/swipe.js"
+    }
   },
   "scripts": {
     "test": "vitest run"

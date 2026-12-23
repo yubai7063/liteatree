@@ -11,6 +11,7 @@ import { burstCenterY, makeTree, startY, topperCenter, topperTop } from './tree'
 import { GALAXY_FIT_POINTS } from './galaxy'
 import { makeGallery } from './gallery'
 import { placeholderPhotos } from './placeholders'
+import { swipeAxis, swipeOffset, swipeStep } from './swipe'
 import { BALL_SIZE, burstStart, openingAt, photosLength } from './opening'
 
 const idleHand={current:{x:.5,y:.5,present:false,gesture:'idle'}}
@@ -379,6 +380,14 @@ export function createWorld(element, initialConfig, options={}) {
   let activePointer=null
   const press={x:0,y:0,at:0}
   const surface=renderer.domElement
+  // A press on the enlarged photo: { id, touch, from (NDC), dx, dy, axis }. Sideways it swipes to the next or previous
+  // photo, still it is a tap (or, with the mouse, after HOLD ms the usual hold-to-burst).
+  const HOLD=250
+  let swipe=null, slide=0
+  function endSwipe() {
+    swipe=null
+    mouse.swipe=false
+  }
   // Placeholder cards (no uploaded photos) have nothing to open.
   const openPhoto=id=>{ if(id && !id.startsWith('default-'))onOpenPhoto(id) }
   function coordinates(event) {
@@ -389,26 +398,48 @@ export function createWorld(element, initialConfig, options={}) {
     mouse.active=event.clientX>=rect.left && event.clientX<=rect.right && event.clientY>=rect.top && event.clientY<=rect.bottom
   }
   const down=event=>{
-    if(event.button!==0 || activePointer!==null)return
+    if(event.target!==surface || event.button!==0)return
+    if(activePointer!==null){endSwipe();return} // a second finger: pinch zoom
     activePointer=event.pointerId
     coordinates(event)
     // During the opening a press only turns the view (OrbitControls), also when it is held past the end.
     if(openingTime!==null){press.at=-Infinity;return}
     press.x=event.clientX; press.y=event.clientY; press.at=performance.now()
-    if(event.pointerType==='touch') {
-      const result=gallery.tap(camera,mouse.x,mouse.y)
-      if(result.hit) {
+    const touch=event.pointerType==='touch'
+    const enlarged=touch || !hand.current.present ? gallery.swipeTarget(camera,mouse.x,mouse.y,touch) : null
+    if(enlarged) {
+      swipe={id:enlarged,touch,from:{x:mouse.x,y:mouse.y},dx:0,dy:0,axis:null}
+      mouse.swipe=true
+      controls.enableRotate=false // the photo moves, not the tree; pinch zoom still works
+      return
+    }
+    if(touch) {
+      if(gallery.tap(camera,mouse.x,mouse.y)) {
         mouse.active=false
-        openPhoto(result.open)
         return
       }
     }
     mouse.pinch=true
   }
+  const move=event=>{
+    coordinates(event)
+    if(!swipe || event.pointerId!==activePointer)return
+    swipe.dx=event.clientX-press.x; swipe.dy=event.clientY-press.y
+    swipe.axis??=swipeAxis(swipe.dx,swipe.dy)
+  }
   const up=event=>{
     if(event.pointerId!==activePointer)return
     activePointer=null
     mouse.pinch=false
+    controls.enableRotate=true
+    if(swipe && event.type==='pointerup') {
+      move(event)
+      const {id,touch,from,dx,dy,axis}=swipe
+      const step=axis==='x'?swipeStep(dx,dy):0, next=step?gallery.neighbour(id,step):null
+      if(next)gallery.enlarge(camera,next,touch,mouse.x,mouse.y,from)
+      else if(touch && !axis)openPhoto(id)
+    }
+    endSwipe()
     // A short mouse click (not a drag or a hold-to-burst) on a card opens it.
     if(event.type==='pointerup' && event.pointerType!=='touch' && performance.now()-press.at<350
       && Math.hypot(event.clientX-press.x,event.clientY-press.y)<6) {
@@ -417,14 +448,27 @@ export function createWorld(element, initialConfig, options={}) {
     }
     if(event.pointerType==='touch' || event.type==='pointercancel')mouse.active=false
   }
+  // ← → switch the enlarged photo like a swipe. Dialogs (the full-screen view has its own keys) and fields keep theirs.
+  const key=event=>{
+    const step=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0
+    if(!step || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)return
+    if(activePointer!==null || hand.current.present || document.querySelector('dialog[open]'))return
+    if(event.target.closest?.('input,textarea,select,[contenteditable],[role=slider],[role=dialog]'))return
+    const {id,touch}=gallery.enlarged(), next=id && gallery.neighbour(id,step)
+    if(!id)return
+    event.preventDefault()
+    if(next)gallery.enlarge(camera,next,touch,mouse.x,mouse.y,mouse)
+  }
   const leave=()=>{ mouse.active=false }
-  const blur=()=>{ activePointer=null; mouse.active=false; mouse.pinch=false }
-  surface.addEventListener('pointermove',coordinates)
+  const blur=()=>{ endSwipe(); controls.enableRotate=true; activePointer=null; mouse.active=false; mouse.pinch=false }
+  surface.addEventListener('pointermove',move)
   surface.addEventListener('pointerleave',leave)
-  surface.addEventListener('pointerdown',down)
+  // Capturing on the parent, so it runs before OrbitControls sees the press.
+  element.addEventListener('pointerdown',down,true)
   window.addEventListener('pointerup',up)
   window.addEventListener('pointercancel',up)
   window.addEventListener('blur',blur)
+  window.addEventListener('keydown',key)
   function resize() {
     const w=element.clientWidth,h=element.clientHeight
     if(!w||!h)return
@@ -509,8 +553,13 @@ export function createWorld(element, initialConfig, options={}) {
     if(!reduce)time+=dt
     controls.update()
     sizeBurst()
+    if(swipe && !swipe.touch && !swipe.axis && now-press.at>HOLD){endSwipe();mouse.pinch=true}
+    slide=swipe?.axis==='x'
+      ? swipeOffset(swipe.dx,Boolean(gallery.neighbour(swipe.id,swipe.dx<0?1:-1)))
+      : Math.abs(slide)<.5?0:fit(slide,0,9,dt)
+    if(galleryView)galleryView.slide=slide
     const current=hand.current
-    const control=current.present && !mouse.pinch
+    const control=current.present && !mouse.pinch && !mouse.swipe
       ? {x:current.x*2-1,y:1-current.y*2,active:current.gesture!=='fist',pinch:current.gesture==='pinch',hand:true}
       : mouse
     const handBurst=current.present && (current.gesture==='pinch'||current.gesture==='open')
@@ -676,12 +725,13 @@ export function createWorld(element, initialConfig, options={}) {
       observer.disconnect()
       window.visualViewport?.removeEventListener('resize',resize)
       controls.dispose()
-      surface.removeEventListener('pointermove',coordinates)
+      surface.removeEventListener('pointermove',move)
       surface.removeEventListener('pointerleave',leave)
-      surface.removeEventListener('pointerdown',down)
+      element.removeEventListener('pointerdown',down,true)
       window.removeEventListener('pointerup',up)
       window.removeEventListener('pointercancel',up)
       window.removeEventListener('blur',blur)
+      window.removeEventListener('keydown',key)
       gallery.dispose()
       sky.dispose()
       environment.dispose()

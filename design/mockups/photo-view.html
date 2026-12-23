@@ -149,7 +149,7 @@ body{background:#030c15;font-family:"DM Sans","PingFang SC","Microsoft YaHei UI"
   <div class="cap">
     <p data-cap>去年的圣诞树</p>
     <div class="rule" aria-hidden="true">✦</div>
-    <div class="hint" data-hint>← → 切换 · Esc 关闭</div>
+    <div class="hint" data-hint>拖动或 ← → 切换 · Esc 关闭</div>
   </div>
 </div>
 
@@ -163,7 +163,7 @@ body{background:#030c15;font-family:"DM Sans","PingFang SC","Microsoft YaHei UI"
 <script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)]
 const touch=matchMedia('(pointer:coarse),(max-width:759px)').matches
-$('[data-hint]').textContent=touch?'左右滑动切换 · 下滑关闭':'← → 切换 · Esc 关闭'
+$('[data-hint]').textContent=touch?'左右滑动切换 · 下滑关闭':'拖动或 ← → 切换 · Esc 关闭'
 function show(v){
   $('[data-large]').hidden=v==='loading'
   $('[data-wait]').hidden=v!=='loading'

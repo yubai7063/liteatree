@@ -13,7 +13,7 @@ export interface WorldOptions {
   /** Audio level 0..1, read every frame. */
   audio?: { current: number }
   onStatus?: (status: WorldStatus) => void
-  /** A gallery photo was opened: second tap on a pulled-close card (touch) or a click (mouse). Placeholders never fire. */
+  /** A gallery photo was opened: second tap on a pulled-close card (touch, on release; a sideways swipe switches cards instead) or a click (mouse). Placeholders never fire. */
   onOpenPhoto?: (assetId: string) => void
   /**
    * The free band between the page's heading text and its bottom buttons, in pixels relative to the

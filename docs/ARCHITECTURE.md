@@ -238,7 +238,7 @@ TreeConfig {
   - **需要重建的参数**（地形类型、粒子数、树顶装饰）改变时，销毁并重建对应的 mesh。
 - 天空和地形改成插拔式模块，每个模块实现同一个接口：`{ object, update(cfg), tick(t), dispose() }`。
 - 对外 API：`createWorld(el, config, { mode: 'view' | 'preview', onOpenPhoto, opening, onOpeningEnd })`、`world.apply(config)`、`world.setPaused(paused)`、`world.skipOpening()`、`world.dispose()`。
-- 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手机左右滑），Esc、关闭按钮或手机下滑关闭。预览模式不打开。
+- 相册改为先加载缩略图，点击后再加载大图。**全屏看照片**（P3，设计稿 `design/mockups/photo-view.html`）：鼠标单击相框，或手机上轻点已拉近的相框再点一次，渲染器调用 `onOpenPhoto(assetId)`（占位相框不触发）；「回忆相册」面板的缩略图也能打开。先显示已缓存的缩略图，只加载当前这一张的 `large`；左右切换（键盘方向键、手指左右滑、鼠标左右拖），首尾循环，Esc、关闭按钮或手机下滑关闭。预览模式不打开。树上已放大的相框也能左右滑、拖或按 ← → 换张，规则相同（`swipe.js`：横向超过 60px 才切换）；因此手机上第二次点击在松手时才打开全屏，鼠标按住照片 0.25 秒不动才算「按住绽放」。
 - **查看模式**：开场动画（见上文「开场动画」；密码提交同时解锁音乐播放）、树/星光两种模式、拖动旋转、点击看大图；手势控制是一个可选按钮，默认不开摄像头；低端设备自动进入 lite 模式；访客不能编辑；**页面上不放任何品牌链接**。
 - **预览模式**：嵌在控制台的 iframe 里，通过 `postMessage` 接收配置并实时更新。iframe 与控制台**同源**（由服务端在 `admin.{域名}` 下提供查看页构建产物，地址带 `?preview`），双方只接受 `event.origin === location.origin` 的消息。协议：控制台发 `{type:'tree:config', config}`；查看页加载后回 `{type:'tree:ready'}`，配置校验失败时回 `{type:'tree:invalid'}` 并保持当前画面。预览模式跳过开场动画、不播放音乐。
 - **低端设备判断**：`hardwareConcurrency ≤ 4` 或 `deviceMemory ≤ 2` 时自动进入 lite；`?lite` 强制开启，`?full` 强制关闭。
