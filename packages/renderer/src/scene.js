@@ -655,6 +655,10 @@ export function createWorld(element, initialConfig, options={}) {
         if(composer)composer.render(0)
         else {worldPass.renderToScreen=true;worldPass.render(renderer,null,null)}
       } catch {}
+      // That frame shows the finished tree. Wipe it before the browser paints, or it flashes up when the password
+      // gate goes, until the opening draws its first frame.
+      renderer.setRenderTarget(null)
+      renderer.clear()
       if(disposed)return
       onProgress(.65)
       await gallery.whenReady(p=>{ if(!disposed)onProgress(.65+p*.35) }, 6000)
