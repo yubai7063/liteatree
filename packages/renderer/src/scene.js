@@ -713,6 +713,8 @@ export function createWorld(element, initialConfig, options={}) {
     replayOpening(){
       openingTime=0;openingFrozen=openingEnded=false
       assemble=1;burstClock=-1
+      // The tree has turned since: face the camera again (the screen goes black now), or the topper is drawn edge-on.
+      tree.root.rotation.y=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z)
     },
     skipOpening(){ if(openingTime!==null){openingTime=Infinity;photosIn=1;burstClock=BURST_LIFE} },
     // Dev aid (not in index.d.ts): jump the opening to t seconds; freeze keeps it there for screenshots.
