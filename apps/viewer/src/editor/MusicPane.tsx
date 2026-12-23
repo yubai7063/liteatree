@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { GripVertical, Music, Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowUp, GripVertical, Music, Pause, Play, Plus, Trash2 } from 'lucide-react'
 import { LIMITS, type TreeConfig } from '@tree/config'
 import { ApiError, upload } from '../api'
+import { BUILTIN_TRACKS, getBuiltinTrack, isBuiltinTrack, trackUrl, type BuiltinTrack } from '../audio'
 import { bytes, duration } from '../format'
 import { Msg, Switch } from '../ui/kit'
 import { SortableList, useSortableItem } from './Sortable'
@@ -10,8 +11,6 @@ type Track = TreeConfig['audio']['tracks'][number]
 type Edit = (update: (c: TreeConfig) => TreeConfig) => void
 
 const MAX_BYTES = 30 * 1024 * 1024
-const DEFAULT_TRACK: Track = { assetId: 'default', title: 'Silent Night · Music Box' }
-const trackUrl = (t: Track) => (t.assetId === 'default' ? `${import.meta.env.BASE_URL}audio/silent-night-music-box.mp3` : `/media/${encodeURIComponent(t.assetId)}/audio`)
 
 export function MusicPane({ config, edit, onRemoved }: {
   config: TreeConfig; edit: Edit
@@ -57,7 +56,20 @@ export function MusicPane({ config, edit, onRemoved }: {
   }
   useEffect(() => () => player.current?.pause(), [])
 
-  const hasDefault = tracks.some(t => t.assetId === 'default')
+  function useBuiltinAsFirst(item: BuiltinTrack) {
+    setTracks(list => {
+      const rest = list.filter(t => t.assetId !== item.assetId)
+      return [{ assetId: item.assetId, title: item.title }, ...rest].slice(0, LIMITS.tracks)
+    })
+  }
+
+  function addBuiltin(item: BuiltinTrack) {
+    setTracks(list => {
+      if (list.some(t => t.assetId === item.assetId)) return list
+      return [...list, { assetId: item.assetId, title: item.title }].slice(0, LIMITS.tracks)
+    })
+  }
+
   return <>
     <h3>音乐</h3>
     <p className="lede num">最多 {LIMITS.tracks} 首，按顺序循环播放 · 单首不超过 30MB</p>
@@ -84,7 +96,7 @@ export function MusicPane({ config, edit, onRemoved }: {
               onDelete={() => {
                 if (playing === t.assetId) player.current?.pause()
                 setTracks(list => list.filter((_, k) => k !== i))
-                if (t.assetId !== 'default') onRemoved(t.assetId)
+                if (!isBuiltinTrack(t.assetId)) onRemoved(t.assetId)
               }} />
           ))}
         </div>
@@ -99,16 +111,46 @@ export function MusicPane({ config, edit, onRemoved }: {
       {problem && <Msg tone="warn">{problem}</Msg>}
       <div className="row-actions">
         <button type="button" className="btn" disabled={tracks.length >= LIMITS.tracks || !!job} onClick={() => input.current?.click()}>
-          <Plus className="ico s" aria-hidden />添加音乐
+          <Plus className="ico s" aria-hidden />添加本地音乐
         </button>
-        {!hasDefault && tracks.length < LIMITS.tracks && (
-          <button type="button" className="btn quiet" onClick={() => setTracks(list => [...list, DEFAULT_TRACK])}>
-            <RotateCcw className="ico s" aria-hidden />加回默认曲目
-          </button>
-        )}
       </div>
       <input ref={input} type="file" accept=".mp3,.m4a,audio/mpeg,audio/mp4" hidden
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) add(f) }} />
+    </section>
+    <section className="grp">
+      <h4>内置曲库</h4>
+      <div className="tracks">
+        {BUILTIN_TRACKS.map(item => {
+          const index = tracks.findIndex(t => t.assetId === item.assetId)
+          const isFirst = index === 0
+          const inList = index >= 0
+          return (
+            <div key={item.assetId} className={'track builtin' + (isFirst ? ' is-active' : '')}>
+              <button type="button" className="pl" aria-label={playing === item.assetId ? '暂停试听' : `试听「${item.title}」`} onClick={() => toggle(item)}>
+                {playing === item.assetId ? <Pause className="ico s" aria-hidden /> : <Play className="ico s" aria-hidden />}
+              </button>
+              <span className="meta">
+                <span className="name">{item.title}</span>
+                <small>{item.hint}</small>
+              </span>
+              {isFirst ? (
+                <span className="badge idle">首曲</span>
+              ) : (
+                <div className="builtin-acts">
+                  <button type="button" className="btn sm quiet" title="设为开场首曲" onClick={() => useBuiltinAsFirst(item)}>
+                    <ArrowUp className="ico s" aria-hidden />首曲
+                  </button>
+                  {!inList && tracks.length < LIMITS.tracks && (
+                    <button type="button" className="btn sm quiet" onClick={() => addBuiltin(item)}>
+                      <Plus className="ico s" aria-hidden />加入
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
     </section>
   </>
 }
@@ -118,11 +160,11 @@ function TrackRow({ track, playing, flagged, onToggle, onTitle, onDelete }: {
 }) {
   const s = useSortableItem(track.assetId)
   const [info, setInfo] = useState<string | null>(null)
-  const isDefault = track.assetId === 'default'
+  const builtin = getBuiltinTrack(track.assetId)
 
   // Length and size for display: metadata only, and a HEAD request for the size.
   useEffect(() => {
-    if (isDefault) return
+    if (builtin) return
     let cancelled = false
     const url = trackUrl(track)
     const probe = new Audio()
@@ -145,9 +187,9 @@ function TrackRow({ track, playing, flagged, onToggle, onTitle, onDelete }: {
       <span className="meta">
         <input className={'title' + (flagged ? ' is-bad' : '')} value={track.title} maxLength={60} aria-label="音乐名字"
           onChange={e => onTitle(e.target.value)} />
-        <small className="num">{isDefault ? '内置默认曲目' : info ?? ' '}</small>
+        <small className="num">{builtin ? builtin.hint : info ?? ' '}</small>
       </span>
-      {isDefault ? <span className="badge idle">默认</span> : <span />}
+      {builtin ? <span className="badge idle">内置</span> : <span />}
       <button type="button" className="btn sm quiet icon" aria-label={`删除「${track.title}」`} onClick={onDelete}><Trash2 className="ico s" aria-hidden /></button>
     </div>
   )

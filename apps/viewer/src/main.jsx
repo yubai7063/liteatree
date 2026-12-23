@@ -5,6 +5,7 @@ import { safeResolveConfig } from '@tree/config'
 import '@tree/ui/tokens.css'
 import './styles.css'
 import { api, ApiError, upload } from './api'
+import { findBuiltinTrackBySlug, trackUrl } from './audio'
 import { useSound } from './sound'
 import { Gate } from './gate'
 import { Title } from './title'
@@ -18,9 +19,6 @@ const SettingsDrawer = lazy(() => import('./editor/SettingsDrawer').then(m => ({
 const params = new URLSearchParams(location.search)
 const emptyHand = { x: 0.5, y: 0.5, present: false, gesture: 'idle' }
 const mediaUrl = (assetId, size) => '/media/' + encodeURIComponent(assetId) + '/' + size
-const trackUrl = track => track.assetId === 'default'
-  ? import.meta.env.BASE_URL + 'audio/silent-night-music-box.mp3'
-  : mediaUrl(track.assetId, 'audio')
 let sceneModule
 const loadScene = () => sceneModule ??= import('@tree/renderer')
 
@@ -243,7 +241,19 @@ function sceneLayout() {
 function App({ initialBoot }) {
   const [locked, setLocked] = useState(Boolean(initialBoot.locked))
   const [canEdit, setCanEdit] = useState(initialBoot.canEdit !== false && !initialBoot.locked)
-  const [config, setConfig] = useState(() => safeResolveConfig(initialBoot.config ?? {}).config)
+  const [config, setConfig] = useState(() => {
+    const resolved = safeResolveConfig(initialBoot.config ?? {}).config
+    const requestedTrack = findBuiltinTrackBySlug(params.get('track'))
+    if (!requestedTrack) return resolved
+    const rest = resolved.audio.tracks.filter(t => t.assetId !== requestedTrack.assetId)
+    return {
+      ...resolved,
+      audio: {
+        ...resolved.audio,
+        tracks: [{ assetId: requestedTrack.assetId, title: requestedTrack.title }, ...rest].slice(0, 5),
+      },
+    }
+  })
   // Password-protected trees show the black password gate first; the 3D opening starts once it has faded.
   const [gate, setGate] = useState(Boolean(initialBoot.locked))
   const [revealing, setRevealing] = useState(!initialBoot.locked)
@@ -458,10 +468,20 @@ function App({ initialBoot }) {
     setTracking(!tracking)
   }
 
+  // Keep audio synced when the active track changes (e.g. picking a built-in song in the drawer).
+  const activeTrackUrl = !locked && track ? trackUrl(track) : undefined
+  const prevTrackUrl = useRef(activeTrackUrl)
+  useEffect(() => {
+    if (prevTrackUrl.current === activeTrackUrl) return
+    prevTrackUrl.current = activeTrackUrl
+    if (activeTrackUrl && sound.playing) sound.restart()
+  }, [activeTrackUrl, sound.playing])
+
   function replayOpening() {
     if (!world.current) return
     setMode('tree')
     setOpening(true)
+    sound.restart()
     world.current.replayOpening()
   }
 

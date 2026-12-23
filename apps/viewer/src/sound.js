@@ -55,6 +55,12 @@ export function useSound(level, autoplay=true) {
     if(element.current.paused)play(true)
     else {try{connect()}catch{}}
   }
+  function restart() {
+    const audio=element.current
+    if(!audio)return
+    try { audio.currentTime=0 } catch {}
+    if(requested.current) play(true)
+  }
   function upload(file) {
     if(!file)return
     if(localUrl.current)URL.revokeObjectURL(localUrl.current)
@@ -117,5 +123,5 @@ export function useSound(level, autoplay=true) {
     }
   },[level])
 
-  return {element,playing,blocked,title,failed,file,upload,unlock,setSource,toggle:()=>playing?pause():play(true)}
+  return {element,playing,blocked,title,failed,file,upload,unlock,restart,setSource,toggle:()=>playing?pause():play(true)}
 }
