@@ -41,7 +41,7 @@ const LITE_PACE = 0.65
 /** When the burst starts, in real seconds (lite runs the opening faster). */
 export const burstStart = lite => BURST_AT * (lite ? LITE_PACE : 1)
 // The topper starts at this size so it reads in the middle of the black screen, and climbs at CLIMB_SIZE,
-// both whatever its configured size.
+// both whatever its configured size (CLIMB_SIZE grows with the camera distance on portrait phones: topperZoom, scene.js).
 export const CLOSE_UP = 2.3
 export const CLIMB_SIZE = 0.8
 // tree.burstSize of the opening's ball, whatever the configured one.

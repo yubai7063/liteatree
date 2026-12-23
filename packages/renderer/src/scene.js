@@ -44,6 +44,8 @@ function snowCount(config,lite) {
 }
 
 const TAU=Math.PI*2
+// Camera distance of the desktop framing.
+const DESKTOP_DISTANCE=29.5
 const fit=(a,b,speed,dt)=>T.MathUtils.damp(a,b,speed,dt)
 // Burst ball limits (sizeBurst) as fractions of the room above and below the ball's centre on screen. Portrait phones:
 // the free band between the heading and the dock (the shell may reach a little past it). Desktop and landscape: the
@@ -445,7 +447,7 @@ export function createWorld(element, initialConfig, options={}) {
       initialPosition=fitted=true
     } else if(!initialPosition || (fitted && !userMoved)) {
       // First frame, or a fitted portrait view turned landscape: back to the upstream framing.
-      camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):29.5)
+      camera.position.set(0,3.45,mobile?Math.min(44,Math.max(40,19.7/ratio)):DESKTOP_DISTANCE)
       controls.maxDistance=45
       camera.lookAt(controls.target)
       initialPosition=true
@@ -455,6 +457,8 @@ export function createWorld(element, initialConfig, options={}) {
     camera.updateProjectionMatrix()
     controls.update()
     galleryView={width:w,height:h,band:band && band.bottom-band.top>h*.3?{top:band.top,bottom:band.bottom}:null}
+    // Portrait phones watch from further away: the opening's topper climbs larger, to look as big as on desktop.
+    topperZoom=framing?T.MathUtils.clamp(framing.distance/DESKTOP_DISTANCE,1,1.7):1
     burstReach=-1
     sizeBurst()
   }
@@ -464,15 +468,16 @@ export function createWorld(element, initialConfig, options={}) {
   // distance changes outside resize (zoom), from tick().
   // tree.burstSize 0..1 scales both by 0.9..1.8 (0.5 → 1.35). However large, the core stays inside the free band
   // between the heading and the dock (portrait) or the screen, so it keeps clear of the countdown and buttons.
-  let burstReach=0, burstScale=0
+  let burstReach=0, burstScale=0, burstOpening=false, topperZoom=1
   const burstOnScreen=new T.Vector3()
   function sizeBurst() {
-    const reach=camera.position.distanceTo(burstCentre), scale=.9+.9*(openingTime===null?config.tree.burstSize:BALL_SIZE)
-    if(Math.abs(reach-burstReach)<1e-4 && scale===burstScale)return
-    burstReach=reach; burstScale=scale
+    const reach=camera.position.distanceTo(burstCentre), opening=openingTime!==null, scale=.9+.9*(opening?BALL_SIZE:config.tree.burstSize)
+    if(Math.abs(reach-burstReach)<1e-4 && scale===burstScale && opening===burstOpening)return
+    burstReach=reach; burstScale=scale; burstOpening=opening
     const halfHeight=reach*Math.tan(T.MathUtils.degToRad(camera.fov/2)), halfWidth=halfHeight*camera.aspect
     // Room above and below the centre, in world units at its depth.
-    const h=galleryView?.height||element.clientHeight||1, band=galleryView?.band
+    // The opening hides the heading and the dock, so its ball gets the whole screen on phones too.
+    const h=galleryView?.height||element.clientHeight||1, band=opening?null:galleryView?.band
     camera.updateMatrixWorld()
     const y=(1-burstOnScreen.copy(burstCentre).project(camera).y)/2*h, perPixel=2*halfHeight/h
     const coreRoom=Math.max(0,band?Math.min(y-band.top,band.bottom-y):Math.min(y,h-y))*perPixel
@@ -563,7 +568,7 @@ export function createWorld(element, initialConfig, options={}) {
     if(opening)photosIn=opening.photos
     else if(assemble<.8)photosIn=0
     else if(photosIn<1)photosIn=Math.min(1,photosIn+dt/photosLength(lite))
-    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble,opening})
+    tree.frame({time,dt,spread,burstRadius,burstCore,floating,audio:level,pixels,reduce,assemble,opening,topperZoom})
     snow.material.uniforms.time.value=time
     snow.material.uniforms.pixels.value=pixels
     sky.uniforms.time.value=time

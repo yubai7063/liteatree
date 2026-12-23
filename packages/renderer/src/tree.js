@@ -956,7 +956,7 @@ export function makeTree(lite, config) {
   let wasOpening=false
   const landing=new T.Vector3()
   const dropPath=makeDrop()
-  function openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},o) {
+  function openingFrame({time,burstRadius,burstCore,audio,pixels,reduce,topperZoom},o) {
     wasOpening=true
     introDissolve.value=0
     dissolve.value=trunkDissolve.value=1-o.reveal
@@ -983,7 +983,7 @@ export function makeTree(lite, config) {
     topper.group.visible=o.points>0
     // The drop itself ends at speed; the shrinking and the sway ease out.
     const dropped=T.MathUtils.smoothstep(o.drop,0,1)
-    const size=T.MathUtils.lerp(CLIMB_SIZE,previous.topperSize,o.finish)
+    const size=T.MathUtils.lerp(CLIMB_SIZE*topperZoom,previous.topperSize,o.finish)
     topper.group.position.copy(o.climb>0?spiralAt(o.climb):dropPath.getPoint(o.drop))
       .lerp(landing.set(0,topperRest(size),0),T.MathUtils.smoothstep(o.climb,.86,1))
     // Face the camera while the outline is drawn; the usual sway eases in with the drop.
@@ -1038,13 +1038,13 @@ export function makeTree(lite, config) {
   update(config)
   return {
     root:tree, update,
-    frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1,opening=null}) {
+    frame({time,dt,spread,burstRadius=7,burstCore=burstRadius,floating,audio,pixels,reduce,assemble=1,opening=null,topperZoom=1}) {
       // Auto-rotation only; dragging and the open-hand spin turn the camera / root in scene.js either way.
       if(!reduce && previous.rotate) tree.rotation.y+=dt*spinRate(previous.rotateSpeed)
       galaxy?.burst(opening?1-Math.max(0,opening.settle):spread)
       galaxy?.frame({time,dt,audio,pixels,turn:!reduce && previous.rotate,assemble,reveal:opening?opening.world:1})
       if(opening) {
-        openingFrame({time,burstRadius,burstCore,audio,pixels,reduce},opening)
+        openingFrame({time,burstRadius,burstCore,audio,pixels,reduce,topperZoom},opening)
         return
       }
       resetOpening()

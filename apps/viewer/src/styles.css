@@ -182,7 +182,7 @@ button svg{flex:none}
 .scene-loader-pct{color:rgba(186,201,206,.68);font:500 11px/1 "DM Sans",sans-serif;letter-spacing:.14em;font-variant-numeric:tabular-nums}
 
 /* Skip link during the opening */
-.opening-skip{position:absolute;z-index:8;right:max(24px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:6px 4px;border:0;background:none;color:var(--mist);font-size:12px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:3px;cursor:pointer;animation:appear .8s ease 1s both}
+.opening-skip{position:absolute;text-shadow:0 0 4px #000,0 0 8px #000;z-index:8;right:max(24px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));padding:6px 4px;border:0;background:none;color:var(--mist);font-size:12px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:3px;cursor:pointer;animation:appear .8s ease 1s both}
 .opening-skip:hover{color:var(--frost)}
 @keyframes appear{from{opacity:0}to{opacity:1}}
 
